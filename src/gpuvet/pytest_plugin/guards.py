@@ -100,7 +100,7 @@ def compute_fragmentation_ratio(
 
 def make_cpu_fallback_dispatch_mode(torch_module: Any, violations: list[str]) -> Any:
     """Build a TorchDispatchMode that traps heavy compute ops executing on CPU tensors."""
-    from torch.utils._python_dispatch import TorchDispatchMode
+    from torch.utils._python_dispatch import TorchDispatchMode  # type: ignore[import-not-found]
 
     class _CPUFallbackGuardMode(TorchDispatchMode):
         def __torch_dispatch__(self, func: Any, types: Any, args: Any = (), kwargs: Any = None):
@@ -193,10 +193,7 @@ class GPURuntimeGuard:
                 f"{self.rule.vram_limit_mb:.1f} MB."
             )
 
-        if (
-            self.rule.max_leak_mb is not None
-            and self.metrics.leak_delta_mb > self.rule.max_leak_mb
-        ):
+        if self.rule.max_leak_mb is not None and self.metrics.leak_delta_mb > self.rule.max_leak_mb:
             failures.append(
                 f"CUDA memory leak of {self.metrics.leak_delta_mb:.1f} MB exceeded "
                 f"max_leak_mb={self.rule.max_leak_mb:.1f} MB."

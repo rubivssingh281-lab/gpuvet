@@ -102,7 +102,7 @@ def pytest_runtest_call(item: Any) -> Any:
         return None
 
     try:
-        import torch
+        import torch  # type: ignore[import-not-found]
     except ImportError:
         return None
 

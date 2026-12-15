@@ -6,7 +6,7 @@ import html
 import json
 import platform
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from gpuvet.backends import detect_hardware
@@ -59,7 +59,7 @@ def collect_fingerprint(
 
     return Fingerprint(
         schema_version="1.0",
-        timestamp_utc=datetime.now(tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        timestamp_utc=datetime.now(tz=UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
         os_name=platform.system(),
         os_release=platform.release(),
         python_version=f"{sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}",
@@ -121,11 +121,14 @@ def render_markdown(fp: Fingerprint) -> str:
 def render_html(fp: Fingerprint) -> str:
     """Render a self-contained HTML report card with zero external assets."""
     esc = html.escape
-    rows = "".join(
-        f"<tr><td><code>{esc(w.name)}</code></td><td>{esc(w.version)}</td>"
-        f"<td>{esc(w.local_tag or '-')}</td></tr>"
-        for w in fp.wheels
-    ) or "<tr><td colspan='3'>No tracked GPU wheels installed</td></tr>"
+    rows = (
+        "".join(
+            f"<tr><td><code>{esc(w.name)}</code></td><td>{esc(w.version)}</td>"
+            f"<td>{esc(w.local_tag or '-')}</td></tr>"
+            for w in fp.wheels
+        )
+        or "<tr><td colspan='3'>No tracked GPU wheels installed</td></tr>"
+    )
 
     findings_html = "".join(
         f"<li class='sev-{esc(f.severity)}'><strong>[{esc(f.code)}]</strong> "
@@ -134,9 +137,10 @@ def render_html(fp: Fingerprint) -> str:
         + "</li>"
         for f in fp.findings
     )
-    devices_html = ", ".join(
-        f"{esc(d.name)} ({d.vram_total_mb or '?'} MB)" for d in fp.devices
-    ) or "None detected"
+    devices_html = (
+        ", ".join(f"{esc(d.name)} ({d.vram_total_mb or '?'} MB)" for d in fp.devices)
+        or "None detected"
+    )
 
     return f"""<!DOCTYPE html>
 <html lang="en">
@@ -144,7 +148,8 @@ def render_html(fp: Fingerprint) -> str:
 <meta charset="utf-8">
 <title>gpuvet Fingerprint</title>
 <style>
-  body {{ font-family: system-ui, sans-serif; max-width: 780px; margin: 2rem auto; padding: 0 1rem; color: #111827; }}
+  body {{ font-family: system-ui, sans-serif; max-width: 780px;
+         margin: 2rem auto; padding: 0 1rem; color: #111827; }}
   h1 {{ font-size: 1.4rem; margin-bottom: 0.25rem; }}
   .meta {{ color: #4b5563; font-size: 0.9rem; margin-bottom: 1.25rem; }}
   table {{ width: 100%; border-collapse: collapse; margin: 1rem 0; }}
@@ -157,8 +162,15 @@ def render_html(fp: Fingerprint) -> str:
 </head>
 <body>
   <h1>gpuvet Environment Fingerprint</h1>
-  <div class="meta">{esc(fp.timestamp_utc)} · {esc(fp.os_name)} {esc(fp.os_release)} · Python {esc(fp.python_version)}</div>
-  <p><strong>Backend:</strong> {esc(fp.backend)} | <strong>Driver:</strong> {esc(fp.driver_version or 'N/A')} | <strong>Max CUDA:</strong> {esc(fp.driver_max_cuda or 'N/A')}</p>
+  <div class="meta">
+    {esc(fp.timestamp_utc)} · {esc(fp.os_name)} {esc(fp.os_release)}
+    · Python {esc(fp.python_version)}
+  </div>
+  <p>
+    <strong>Backend:</strong> {esc(fp.backend)} |
+    <strong>Driver:</strong> {esc(fp.driver_version or "N/A")} |
+    <strong>Max CUDA:</strong> {esc(fp.driver_max_cuda or "N/A")}
+  </p>
   <p><strong>GPUs:</strong> {devices_html}</p>
   <h2>Installed GPU Wheels</h2>
   <table><thead><tr><th>Package</th><th>Version</th><th>Tag</th></tr></thead><tbody>{rows}</tbody></table>

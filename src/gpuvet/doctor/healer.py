@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import shlex
 import sys
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Callable
 
 from gpuvet.backends.base import CommandRunner, default_command_runner
 from gpuvet.models import DiagnosticFinding, Fingerprint
@@ -58,14 +58,14 @@ def _freeze_packages(runner: CommandRunner, snapshot_dir: Path, name: str) -> Pa
     return freeze_path
 
 
-def rollback_from_freeze(freeze_file: Path, runner: CommandRunner | None = None) -> tuple[bool, str]:
+def rollback_from_freeze(
+    freeze_file: Path, runner: CommandRunner | None = None
+) -> tuple[bool, str]:
     """Restore package versions from a saved pre-heal freeze file."""
     run = runner or default_command_runner
     if not freeze_file.is_file() or not freeze_file.read_text(encoding="utf-8").strip():
         return False, f"Freeze snapshot missing or empty: {freeze_file}"
-    code, stdout, stderr = run(
-        [sys.executable, "-m", "pip", "install", "-r", str(freeze_file)]
-    )
+    code, stdout, stderr = run([sys.executable, "-m", "pip", "install", "-r", str(freeze_file)])
     return code == 0, (stdout + "\n" + stderr).strip()
 
 

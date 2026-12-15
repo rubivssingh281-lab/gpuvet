@@ -87,7 +87,7 @@ def scan_installed_wheels(
 
     found_map: dict[str, WheelInfo] = {}
     for dist in dists:
-        raw_name = (dist.metadata.get("Name") or "").lower().replace("_", "-")
+        raw_name = (dist.metadata["Name"] or "").lower().replace("_", "-")
         if raw_name not in tracked or raw_name in found_map:
             continue
         ver = dist.version

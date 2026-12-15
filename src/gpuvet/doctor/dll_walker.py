@@ -119,7 +119,7 @@ def resolve_windows_dlls(
         for entry in path_env.split(os.pathsep):
             if entry:
                 dirs.append(Path(entry))
-        sys32 = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32"
+        sys32 = Path(os.environ.get("SYSTEMROOT", r"C:\Windows")) / "System32"
         if sys32 not in dirs:
             dirs.append(sys32)
 

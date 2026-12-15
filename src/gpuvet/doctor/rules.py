@@ -208,7 +208,7 @@ def evaluate_environment(
                     severity="warn",
                     title="System nvcc version differs from PyTorch's bundled CUDA runtime",
                     detail=(
-                        f"System nvcc is {nvcc_version} while torch uses {torch_wheel.cuda_version}. "
+                        f"System nvcc ({nvcc_version}) != torch CUDA ({torch_wheel.cuda_version}). "
                         "Pure-Python inference is unaffected, but compiling C++/CUDA extensions "
                         "(e.g., flash-attn) will fail."
                     ),

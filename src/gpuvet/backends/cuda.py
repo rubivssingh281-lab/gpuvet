@@ -96,9 +96,8 @@ class CudaBackend:
 
         # 3. Optional local nvcc version (informational unless --check-nvcc)
         nv_code, nv_out, _ = runner(["nvcc", "--version"])
-        if nv_code == 0:
-            if m := _NVCC_RE.search(nv_out):
-                nvcc_version = m.group(1)
+        if nv_code == 0 and (m := _NVCC_RE.search(nv_out)):
+            nvcc_version = m.group(1)
 
         return HardwareProbe(
             backend="cuda",

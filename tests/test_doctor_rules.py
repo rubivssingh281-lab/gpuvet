@@ -54,7 +54,9 @@ class TestDoctorRules(unittest.TestCase):
             driver_max_cuda="13.0",
             nvcc_version=None,
             wheels=[
-                WheelInfo(name="torch", version="2.6.0+cu124", local_tag="cu124", cuda_version="12.4")
+                WheelInfo(
+                    name="torch", version="2.6.0+cu124", local_tag="cu124", cuda_version="12.4"
+                )
             ],
             dll_checks=[],
             devices=[rtx5070],
@@ -87,7 +89,9 @@ class TestDoctorRules(unittest.TestCase):
             driver_max_cuda="12.8",
             nvcc_version=None,
             wheels=[
-                WheelInfo(name="torch", version="2.6.0+cu124", local_tag="cu124", cuda_version="12.4"),
+                WheelInfo(
+                    name="torch", version="2.6.0+cu124", local_tag="cu124", cuda_version="12.4"
+                ),
                 WheelInfo(
                     name="torchvision",
                     version="0.21.0+cu128",
@@ -107,7 +111,9 @@ class TestDoctorRules(unittest.TestCase):
             driver_max_cuda="12.8",
             nvcc_version="12.1",
             wheels=[
-                WheelInfo(name="torch", version="2.6.0+cu124", local_tag="cu124", cuda_version="12.4")
+                WheelInfo(
+                    name="torch", version="2.6.0+cu124", local_tag="cu124", cuda_version="12.4"
+                )
             ],
             dll_checks=[],
             check_nvcc=False,
@@ -121,7 +127,9 @@ class TestDoctorRules(unittest.TestCase):
             driver_max_cuda="12.8",
             nvcc_version="12.1",
             wheels=[
-                WheelInfo(name="torch", version="2.6.0+cu124", local_tag="cu124", cuda_version="12.4")
+                WheelInfo(
+                    name="torch", version="2.6.0+cu124", local_tag="cu124", cuda_version="12.4"
+                )
             ],
             dll_checks=[],
             check_nvcc=True,
@@ -135,7 +143,9 @@ class TestDoctorRules(unittest.TestCase):
             driver_max_cuda="12.8",
             nvcc_version=None,
             wheels=[
-                WheelInfo(name="torch", version="2.6.0+cu124", local_tag="cu124", cuda_version="12.4")
+                WheelInfo(
+                    name="torch", version="2.6.0+cu124", local_tag="cu124", cuda_version="12.4"
+                )
             ],
             dll_checks=[
                 DLLCheckResult(

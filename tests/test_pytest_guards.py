@@ -68,9 +68,11 @@ class TestPytestGuards(unittest.TestCase):
     def test_fragmentation_fails_above_threshold(self) -> None:
         adapter = _FakeTorchAdapter(peak_alloc_mb=200.0, peak_res_mb=500.0)
         rule = BudgetRule(frag_max=0.35, frag_min_reserved_mb=64.0)
-        with self.assertRaises(GPUMemoryViolation) as ctx:
-            with GPURuntimeGuard(rule=rule, adapter=adapter):
-                pass
+        with (
+            self.assertRaises(GPUMemoryViolation) as ctx,
+            GPURuntimeGuard(rule=rule, adapter=adapter),
+        ):
+            pass
         self.assertIn("fragmentation ratio 0.60", str(ctx.exception))
 
     def test_vram_budget_and_leak_and_retries_all_checked(self) -> None:
@@ -82,9 +84,11 @@ class TestPytestGuards(unittest.TestCase):
             retries=2,
         )
         rule = BudgetRule(vram_limit_mb=256.0, max_leak_mb=16.0, max_alloc_retries=0)
-        with self.assertRaises(GPUMemoryViolation) as ctx:
-            with GPURuntimeGuard(rule=rule, adapter=adapter):
-                pass
+        with (
+            self.assertRaises(GPUMemoryViolation) as ctx,
+            GPURuntimeGuard(rule=rule, adapter=adapter),
+        ):
+            pass
         msg = str(ctx.exception)
         self.assertIn("Peak VRAM", msg)
         self.assertIn("memory leak", msg)
@@ -93,6 +97,8 @@ class TestPytestGuards(unittest.TestCase):
     def test_forbid_cpu_fallback_fails_when_cuda_unavailable(self) -> None:
         adapter = _FakeTorchAdapter(cuda_ok=False)
         rule = BudgetRule(forbid_cpu_fallback=True)
-        with self.assertRaises(GPUMemoryViolation):
-            with GPURuntimeGuard(rule=rule, adapter=adapter):
-                pass
+        with (
+            self.assertRaises(GPUMemoryViolation),
+            GPURuntimeGuard(rule=rule, adapter=adapter),
+        ):
+            pass

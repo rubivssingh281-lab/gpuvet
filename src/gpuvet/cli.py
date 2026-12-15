@@ -157,7 +157,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_heal.set_defaults(func=_cmd_heal)
 
     p_rb = sub.add_parser("rollback", help="Restore environment from a saved pre-heal snapshot.")
-    p_rb.add_argument("name", nargs="?", default="pre-heal", help="Snapshot name (default: pre-heal).")
+    p_rb.add_argument(
+        "name", nargs="?", default="pre-heal", help="Snapshot name (default: pre-heal)."
+    )
     p_rb.add_argument("--snapshot-dir", default=str(DEFAULT_SNAPSHOT_DIR))
     p_rb.set_defaults(func=_cmd_rollback)
 
@@ -178,7 +180,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_snap.add_argument("--python", default=None, help="Target Python executable or venv root.")
     snap_sub = p_snap.add_subparsers(dest="snap_action", required=True)
 
-    p_snap_save = snap_sub.add_parser("save", help="Save the current GPU environment as known-good.")
+    p_snap_save = snap_sub.add_parser(
+        "save", help="Save the current GPU environment as known-good."
+    )
     p_snap_save.add_argument("name", nargs="?", default="known-good")
 
     p_snap_diff = snap_sub.add_parser("diff", help="Diff current environment against a snapshot.")
