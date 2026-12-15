@@ -1,0 +1,7 @@
+- id: gpuvet-env-check
+  name: gpuvet environment & budget check
+  description: Validates gpu-budget.toml schema and checks for GPU wheel/lockfile drift before commit (CPU-safe by default).
+  entry: gpuvet precommit
+  language: python
+  pass_filenames: false
+  always_run: true

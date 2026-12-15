@@ -1,0 +1,15 @@
+# Declarative GPU VRAM, leak, fragmentation, and CPU-fallback budgets for pytest.
+# Commit this file to git so VRAM regressions show up cleanly in code review.
+
+[global]
+vram_limit_mb = 8192
+max_leak_mb = 16
+frag_max = 0.35
+frag_min_reserved_mb = 64
+max_alloc_retries = 0
+forbid_cpu_fallback = false
+
+[test.test_forward_pass]
+vram_limit_mb = 4096
+frag_max = 0.25
+forbid_cpu_fallback = true

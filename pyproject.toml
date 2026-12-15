@@ -1,0 +1,70 @@
+[build-system]
+requires = ["hatchling>=1.25.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "gpuvet"
+version = "0.1.0"
+description = "Local GPU environment doctor, snapshot/diff debugger, transactional self-healer, and pytest runtime guard."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.11"
+authors = [
+  { name = "Saksham Singh", email = "rubivssingh281@gmail.com" },
+]
+keywords = ["gpu", "cuda", "rocm", "mps", "pytorch", "pytest", "vram", "diagnostics", "self-healing"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Environment :: Console",
+  "Framework :: Pytest",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: Microsoft :: Windows",
+  "Operating System :: POSIX :: Linux",
+  "Operating System :: MacOS",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Scientific/Engineering :: Artificial Intelligence",
+  "Topic :: Software Development :: Testing",
+]
+dependencies = []
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.0.0",
+  "ruff>=0.6.0",
+  "mypy>=1.11.0",
+]
+
+[project.scripts]
+gpuvet = "gpuvet.cli:main"
+
+[project.entry-points.pytest11]
+gpuvet = "gpuvet.pytest_plugin.plugin"
+
+[project.urls]
+Homepage = "https://github.com/rubivssingh281-lab/gpuvet"
+Repository = "https://github.com/rubivssingh281-lab/gpuvet"
+Issues = "https://github.com/rubivssingh281-lab/gpuvet/issues"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/gpuvet"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = false
+warn_unused_ignores = true
+warn_redundant_casts = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
