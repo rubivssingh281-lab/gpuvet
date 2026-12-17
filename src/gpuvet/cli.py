@@ -9,6 +9,7 @@ from pathlib import Path
 
 from gpuvet import __version__
 from gpuvet.backends import detect_hardware
+from gpuvet.badge import write_badge_json
 from gpuvet.bench import run_benchmark
 from gpuvet.doctor.healer import execute_self_heal, rollback_from_freeze
 from gpuvet.fingerprint import collect_fingerprint, render_html, render_json, render_markdown
@@ -80,11 +81,14 @@ def _cmd_fingerprint(args: argparse.Namespace) -> int:
     else:
         content = render_markdown(fp)
 
+    if args.badge_out:
+        badge_path = write_badge_json(fp, Path(args.badge_out))
+        print(f"Wrote shields.io badge JSON to {badge_path}")
     if args.output:
         out_path = Path(args.output)
         out_path.write_text(content, encoding="utf-8")
         print(f"Wrote fingerprint to {out_path}")
-    else:
+    elif not args.badge_out:
         print(content)
     return 0
 
@@ -223,6 +227,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="Output format (default: md).",
     )
     p_fp.add_argument("--output", "-o", help="Optional output file path.")
+    p_fp.add_argument(
+        "--badge-out",
+        default=None,
+        help="Write a shields.io gpu-health endpoint JSON badge to this path.",
+    )
     p_fp.add_argument("--python", default=None, help="Target Python executable or venv root.")
     p_fp.add_argument("--check-nvcc", action="store_true")
     p_fp.set_defaults(func=_cmd_fingerprint)

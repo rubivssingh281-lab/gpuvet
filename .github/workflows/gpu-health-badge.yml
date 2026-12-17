@@ -1,0 +1,21 @@
+name: GPU Health Badge
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 6 * * 1"
+
+jobs:
+  badge:
+    # Switch to [self-hosted, gpu] on your GPU runner to publish live CUDA/ROCm health.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: Generate gpu-health shields.io badge JSON
+        run: uv run gpuvet fingerprint --badge-out badges/gpu-health.json
+      - name: Upload badge artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: gpu-health-badge
+          path: badges/gpu-health.json
