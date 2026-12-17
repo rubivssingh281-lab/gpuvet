@@ -8,9 +8,15 @@ import sys
 from pathlib import Path
 
 from gpuvet import __version__
+from gpuvet.backends import detect_hardware
 from gpuvet.bench import run_benchmark
 from gpuvet.doctor.healer import execute_self_heal, rollback_from_freeze
 from gpuvet.fingerprint import collect_fingerprint, render_html, render_json, render_markdown
+from gpuvet.monitor import (
+    check_multi_gpu_consistency,
+    probe_vram_contention,
+    sample_thermal_headroom,
+)
 from gpuvet.precommit import run_precommit_checks
 from gpuvet.snapshot import (
     DEFAULT_SNAPSHOT_DIR,
@@ -123,7 +129,6 @@ def _cmd_precommit(args: argparse.Namespace) -> int:
     return 0 if report.ok else 1
 
 
-
 def _cmd_bench(args: argparse.Namespace) -> int:
     try:
         res = run_benchmark(
@@ -140,6 +145,32 @@ def _cmd_bench(args: argparse.Namespace) -> int:
     else:
         print(res.format_card())
     return 0
+
+
+def _cmd_monitor(args: argparse.Namespace) -> int:
+    if args.mon_action == "multi-gpu":
+        hw = detect_hardware()
+        findings = check_multi_gpu_consistency(hw.devices)
+        for f in findings:
+            print(f"[{f.severity.upper()}] {f.code}: {f.title} — {f.detail}")
+        return 1 if any(f.severity in {"warn", "error"} for f in findings) else 0
+    if args.mon_action == "thermal":
+        try:
+            pred = sample_thermal_headroom(duration_sec=args.duration, interval_sec=args.interval)
+        except RuntimeError as exc:
+            print(str(exc), file=sys.stderr)
+            return 1
+        print(json.dumps(pred.to_dict(), indent=2) if args.json else pred.format_text())
+        return 1 if pred.status == "throttling" else 0
+    if args.mon_action == "contention":
+        try:
+            rep = probe_vram_contention()
+        except RuntimeError as exc:
+            print(str(exc), file=sys.stderr)
+            return 1
+        print(json.dumps(rep.to_dict(), indent=2) if args.json else rep.format_text())
+        return 1 if rep.starvation_warning else 0
+    return 2
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -229,6 +260,24 @@ def build_parser() -> argparse.ArgumentParser:
     p_bench.add_argument("--python", default=None, help="Target Python executable with torch.")
     p_bench.add_argument("--json", action="store_true", help="Output machine-readable JSON.")
     p_bench.set_defaults(func=_cmd_bench)
+
+    p_mon = sub.add_parser(
+        "monitor",
+        help="Inspect multi-GPU consistency, thermal headroom, and VRAM contention.",
+    )
+    mon_sub = p_mon.add_subparsers(dest="mon_action", required=True)
+    mon_sub.add_parser("multi-gpu", help="Check for mixed GPU models/compute caps.")
+    p_therm = mon_sub.add_parser(
+        "thermal", help="Estimate time to thermal throttle from live dT/dt."
+    )
+    p_therm.add_argument("--duration", type=float, default=6.0, help="Sample window in seconds.")
+    p_therm.add_argument("--interval", type=float, default=2.0, help="Sample interval in seconds.")
+    p_therm.add_argument("--json", action="store_true")
+    p_cont = mon_sub.add_parser(
+        "contention", help="Show per-PID VRAM share and starvation warnings."
+    )
+    p_cont.add_argument("--json", action="store_true")
+    p_mon.set_defaults(func=_cmd_monitor)
 
     return parser
 
