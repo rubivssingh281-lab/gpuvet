@@ -1,35 +1,52 @@
 # gpuvet
 
-**Local GPU environment doctor, snapshot/diff debugger, transactional self-healer, and `pytest` runtime guard** — zero third-party core dependencies, built for NVIDIA CUDA, AMD ROCm, and Apple MPS.
+[![CI](https://github.com/rubivssingh281-lab/gpuvet/actions/workflows/ci.yml/badge.svg)](https://github.com/rubivssingh281-lab/gpuvet/actions/workflows/ci.yml)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](https://www.python.org/downloads/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
-## Why `gpuvet`?
+**Local GPU environment doctor, snapshot/diff debugger, transactional self-healer, FLOPS/Watt micro-benchmark, and `pytest` runtime guard** — zero third-party core dependencies, built for NVIDIA CUDA, AMD ROCm 6/7, and Apple MPS.
 
-- **Walks native Windows DLLs & Linux `.so` files** (`cudart`, `cublas`, `cudnn`, MSVC runtime) without crashing on a broken `import torch` — pinpoints `WinError 126/127` and `PATH` shadowing.
-- **Snapshot + Diff ("what broke?"):** Save a known-good GPU environment and diff against it the next time a `uv sync` or driver update breaks CUDA.
-- **Transactional Self-Heal:** `gpuvet heal` snapshots your venv, runs the exact `uv pip` fix, verifies with a live `2×2` GPU matmul, and **auto-rolls back** if the GPU still fails.
-- **Runtime `pytest` Guard (`gpu-budget.toml`):** Enforces peak VRAM budgets, memory leak limits, caching-allocator **VRAM fragmentation** (`reserved_bytes` vs `allocated_bytes` + `num_alloc_retries`), and `forbid_cpu_fallback` via `TorchDispatchMode`.
+## What `gpuvet` Solves
+
+- **Native DLL & `.so` Dependency Walker (`gpuvet doctor`):** Parses Windows PE import tables (`cudart`, `cublas`, `cudnn`, MSVC runtime) and Linux `ldd` trees without importing a broken `torch`, pinpointing `WinError 126/127`, `PATH` shadowing, Blackwell `sm_120` `cu128` requirements, mixed `cu12x` wheels, and offline NVIDIA driver EOL windows.
+- **External Venv Support (`--python`):** Inspect `C:\ai-env` or any target venv from `uvx`/`uv run` without duplicating PyTorch.
+- **Known-Good Snapshot & Diff (`gpuvet snapshot save|diff`):** Save a working GPU/env state; when something breaks next week, diff in one command to see the exact driver, cuDNN, or wheel that drifted.
+- **Transactional Self-Heal (`gpuvet heal` / `rollback`):** Snapshots packages, runs the exact `uv pip`/`pip` fix, verifies with a live `2×2` GPU matmul, and **auto-rolls back** on failure (stops cleanly at the kernel-driver/reboot boundary).
+- **Shareable Fingerprint & CI Badge (`gpuvet fingerprint`):** Export JSON/Markdown/HTML cards for GitHub issues or emit a shields.io `gpu-health` badge JSON (`--badge-out`).
+- **FLOPS/Watt Efficiency Score (`gpuvet bench`):** Fast FP16/BF16 GEMM micro-benchmark comparing achieved TFLOPS against rated spec and live wattage.
+- **GPU Monitor (`gpuvet monitor`):** Multi-GPU consistency & DDP non-determinism checks, live-slope ($dT/dt$) thermal headroom prediction, and per-PID VRAM contention analysis.
+- **Pytest Runtime Guard (`gpu-budget.toml`):** Enforces live peak VRAM limits, memory leak checks, caching-allocator **VRAM fragmentation** (`reserved_bytes` vs `allocated_bytes` + `num_alloc_retries` above a 64 MB floor), and `forbid_cpu_fallback` via `TorchDispatchMode`.
 
 ## Quickstart
 
 ```bash
-# Install with uv (or pip)
 uv pip install -e ".[dev]"
 
-# 1. Diagnose driver, PyTorch/CUDA wheels, and Windows DLL / Linux .so dependencies
+# Diagnose active or external Python environment
 gpuvet doctor
+gpuvet doctor --python C:\ai-env
 
-# 2. Generate a paste-ready Markdown/JSON/HTML fingerprint for GitHub issues
+# Generate shareable fingerprint or shields.io CI badge
 gpuvet fingerprint --format md
+gpuvet fingerprint --badge-out badges/gpu-health.json
 
-# 3. Save a known-good environment snapshot and diff later
+# Snapshot a known-good state and diff later
 gpuvet snapshot save known-good
 gpuvet snapshot diff known-good
 
-# 4. Transactionally self-heal broken wheels (with live GPU verify + auto-rollback)
+# Transactionally self-heal broken wheels (with live GPU verify + auto-rollback)
 gpuvet heal
+
+# Run FP16/BF16 FLOPS/Watt micro-benchmark
+gpuvet bench --dtype fp16
+
+# Monitor multi-GPU consistency, thermal slope, or VRAM contention
+gpuvet monitor multi-gpu
+gpuvet monitor thermal --duration 10
+gpuvet monitor contention
 ```
 
-## Declarative VRAM & Fragmentation Budgets (`gpu-budget.toml`)
+## Declarative Budgets (`gpu-budget.toml`) & Pytest Markers
 
 ```toml
 [global]
@@ -45,8 +62,6 @@ frag_max = 0.25
 forbid_cpu_fallback = true
 ```
 
-Or use markers directly in `pytest`:
-
 ```python
 import pytest
 
@@ -56,20 +71,12 @@ def test_model_step():
     ...
 ```
 
-## Pre-Commit Hook (CPU-Laptop Safe)
-
-Add to `.pre-commit-config.yaml`:
+## Pre-Commit Hook (CPU-Safe by Default)
 
 ```yaml
 repos:
   - repo: https://github.com/rubivssingh281-lab/gpuvet
-    rev: v0.1.0
+    rev: v0.2.0
     hooks:
       - id: gpuvet-env-check
 ```
-
-## Roadmap
-
-- **v0.1 (Current):** Doctor CLI (Windows PE/DLL + Linux `.so` + wheel matrix), transactional `heal`/`rollback`, `fingerprint` (MD/JSON/HTML), `snapshot save|diff`, `pytest` plugin + `gpu-budget.toml` (VRAM budget, leak, fragmentation, `forbid_cpu_fallback`), `.pre-commit-hooks.yaml`.
-- **v0.2:** CI `gpu-health: ✓` badge workflow, deep ROCm 7 Windows/Linux HIP diagnostics, bundled `driver_eol.json` local check, and `gpuvet bench` (FLOPS/Watt efficiency score).
-- **v0.3:** `gpuvet monitor` (multi-GPU compute-capability/P2P consistency, live-slope thermal headroom predictor, multi-process VRAM contention).
