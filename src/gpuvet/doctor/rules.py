@@ -150,6 +150,30 @@ def evaluate_environment(
                 )
             )
 
+    # Rule 2c: Non-ROCm PyTorch wheel installed on an AMD ROCm machine
+    if (
+        backend == "rocm"
+        and torch_wheel is not None
+        and not (torch_wheel.local_tag and torch_wheel.local_tag.startswith("rocm"))
+    ):
+        pkgs = [p for p in ("torch", "torchvision", "torchaudio") if p in wheel_map]
+        findings.append(
+            DiagnosticFinding(
+                code="GPUVET011",
+                severity="error",
+                title="Non-ROCm PyTorch wheel installed on an AMD ROCm GPU machine",
+                detail=(
+                    f"Installed torch=={torch_wheel.version} is not built for ROCm "
+                    f"(detected HIP/ROCm {driver_max_cuda or 'unknown'})."
+                ),
+                fix_command=(
+                    f"{pip_cmd} install --reinstall {' '.join(pkgs)} "
+                    "--index-url https://download.pytorch.org/whl/rocm6.2"
+                ),
+                auto_fixable=True,
+            )
+        )
+
     # Rule 3: Driver max CUDA < PyTorch wheel CUDA
     if backend == "cuda" and torch_wheel and torch_wheel.cuda_version and driver_max_cuda:
         drv_t = _parse_ver_tuple(driver_max_cuda)
