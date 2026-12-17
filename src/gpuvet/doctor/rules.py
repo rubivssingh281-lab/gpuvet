@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import shutil
 
+from gpuvet.doctor.driver_eol import check_driver_eol
 from gpuvet.models import DiagnosticFinding, DLLCheckResult, GPUDevice, WheelInfo
 
 
@@ -258,6 +259,12 @@ def evaluate_environment(
                     auto_fixable=False,
                 )
             )
+
+    # Rule 7: Offline NVIDIA driver EOL / security patch window check
+    if backend == "cuda" and driver_version:
+        eol_finding = check_driver_eol(driver_version)
+        if eol_finding is not None:
+            findings.append(eol_finding)
 
     if not findings:
         findings.append(

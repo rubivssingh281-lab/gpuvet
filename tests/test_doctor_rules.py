@@ -85,7 +85,7 @@ class TestDoctorRules(unittest.TestCase):
     def test_detects_mixed_cuda_wheel_generations(self) -> None:
         findings = evaluate_environment(
             backend="cuda",
-            driver_version="572.16",
+            driver_version="580.12",
             driver_max_cuda="12.8",
             nvcc_version=None,
             wheels=[
@@ -107,7 +107,7 @@ class TestDoctorRules(unittest.TestCase):
     def test_three_cuda_versions_guardrail_no_false_alarm_by_default(self) -> None:
         findings = evaluate_environment(
             backend="cuda",
-            driver_version="572.16",
+            driver_version="580.12",
             driver_max_cuda="12.8",
             nvcc_version="12.1",
             wheels=[
@@ -123,7 +123,7 @@ class TestDoctorRules(unittest.TestCase):
     def test_three_cuda_versions_warns_when_check_nvcc_enabled(self) -> None:
         findings = evaluate_environment(
             backend="cuda",
-            driver_version="572.16",
+            driver_version="580.12",
             driver_max_cuda="12.8",
             nvcc_version="12.1",
             wheels=[
@@ -139,7 +139,7 @@ class TestDoctorRules(unittest.TestCase):
     def test_missing_msvc_dll_flags_non_auto_fixable_winget_hint(self) -> None:
         findings = evaluate_environment(
             backend="cuda",
-            driver_version="572.16",
+            driver_version="580.12",
             driver_max_cuda="12.8",
             nvcc_version=None,
             wheels=[

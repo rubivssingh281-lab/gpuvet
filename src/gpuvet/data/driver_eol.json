@@ -1,0 +1,18 @@
+{
+  "schema_version": "1.0",
+  "updated_utc": "2026-12-17",
+  "branches": {
+    "515": { "branch": "R515", "eol_date": "2023-05-31", "tier": "Production" },
+    "525": { "branch": "R525", "eol_date": "2023-11-30", "tier": "Production" },
+    "535": { "branch": "R535", "eol_date": "2026-06-30", "tier": "LTSB" },
+    "550": { "branch": "R550", "eol_date": "2025-02-28", "tier": "Production" },
+    "555": { "branch": "R555", "eol_date": "2024-10-31", "tier": "New Feature" },
+    "560": { "branch": "R560", "eol_date": "2025-01-31", "tier": "New Feature" },
+    "565": { "branch": "R565", "eol_date": "2025-05-31", "tier": "New Feature" },
+    "570": { "branch": "R570", "eol_date": "2026-03-31", "tier": "Production" },
+    "575": { "branch": "R575", "eol_date": "2026-08-31", "tier": "New Feature" },
+    "580": { "branch": "R580", "eol_date": "2028-07-31", "tier": "LTSB" },
+    "590": { "branch": "R590", "eol_date": "2027-02-28", "tier": "Production" },
+    "620": { "branch": "R620", "eol_date": "2027-12-31", "tier": "Production" }
+  }
+}
