@@ -1,0 +1,23 @@
+{
+  "schema_version": "1.0",
+  "gpus": {
+    "RTX 5090": { "fp16_tflops": 209.5, "tdp_w": 575 },
+    "RTX 5080": { "fp16_tflops": 112.5, "tdp_w": 360 },
+    "RTX 5070 Ti": { "fp16_tflops": 87.9, "tdp_w": 300 },
+    "RTX 5070 Laptop GPU": { "fp16_tflops": 42.0, "tdp_w": 115 },
+    "RTX 5070": { "fp16_tflops": 61.7, "tdp_w": 250 },
+    "RTX 5060": { "fp16_tflops": 38.0, "tdp_w": 145 },
+    "RTX 4090": { "fp16_tflops": 165.2, "tdp_w": 450 },
+    "RTX 4080 SUPER": { "fp16_tflops": 104.0, "tdp_w": 320 },
+    "RTX 4080": { "fp16_tflops": 97.5, "tdp_w": 320 },
+    "RTX 4070 Ti": { "fp16_tflops": 80.2, "tdp_w": 285 },
+    "RTX 4070": { "fp16_tflops": 58.3, "tdp_w": 200 },
+    "RTX 4060 Laptop GPU": { "fp16_tflops": 24.2, "tdp_w": 115 },
+    "RTX 4060": { "fp16_tflops": 30.2, "tdp_w": 115 },
+    "RTX 3090": { "fp16_tflops": 71.0, "tdp_w": 350 },
+    "RTX 3080": { "fp16_tflops": 59.5, "tdp_w": 320 },
+    "RTX 3060": { "fp16_tflops": 25.5, "tdp_w": 170 },
+    "A100": { "fp16_tflops": 312.0, "tdp_w": 400 },
+    "H100": { "fp16_tflops": 989.0, "tdp_w": 700 }
+  }
+}

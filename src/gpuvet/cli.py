@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from pathlib import Path
 
 from gpuvet import __version__
+from gpuvet.bench import run_benchmark
 from gpuvet.doctor.healer import execute_self_heal, rollback_from_freeze
 from gpuvet.fingerprint import collect_fingerprint, render_html, render_json, render_markdown
 from gpuvet.precommit import run_precommit_checks
@@ -121,6 +123,25 @@ def _cmd_precommit(args: argparse.Namespace) -> int:
     return 0 if report.ok else 1
 
 
+
+def _cmd_bench(args: argparse.Namespace) -> int:
+    try:
+        res = run_benchmark(
+            matrix_size=args.size,
+            iterations=args.iters,
+            dtype=args.dtype,
+            python_exe=args.python,
+        )
+    except RuntimeError as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
+    if args.json:
+        print(json.dumps(res.to_dict(), indent=2))
+    else:
+        print(res.format_card())
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="gpuvet",
@@ -197,6 +218,17 @@ def build_parser() -> argparse.ArgumentParser:
     p_pc.add_argument("--snapshot-dir", default=str(DEFAULT_SNAPSHOT_DIR))
     p_pc.add_argument("--require-gpu", action="store_true")
     p_pc.set_defaults(func=_cmd_precommit)
+
+    p_bench = sub.add_parser(
+        "bench",
+        help="Run a fast FP16/BF16 GEMM micro-benchmark and report FLOPS/Watt score.",
+    )
+    p_bench.add_argument("--size", type=int, default=4096, help="Square GEMM size (default: 4096).")
+    p_bench.add_argument("--iters", type=int, default=40, help="Iterations (default: 40).")
+    p_bench.add_argument("--dtype", choices=("fp16", "bf16"), default="fp16")
+    p_bench.add_argument("--python", default=None, help="Target Python executable with torch.")
+    p_bench.add_argument("--json", action="store_true", help="Output machine-readable JSON.")
+    p_bench.set_defaults(func=_cmd_bench)
 
     return parser
 
