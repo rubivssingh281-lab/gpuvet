@@ -17,6 +17,7 @@ from gpuvet.backends import detect_hardware
 from gpuvet.backends.base import CommandRunner, default_command_runner
 from gpuvet.badge import build_badge_payload
 from gpuvet.bench import run_benchmark
+from gpuvet.bench_suite import BenchProfile, run_hardware_suite
 from gpuvet.budget import BudgetConfigError, load_budget_config
 from gpuvet.doctor.healer import execute_self_heal, rollback_from_freeze
 from gpuvet.fingerprint import collect_fingerprint, render_html, render_json, render_markdown
@@ -296,6 +297,21 @@ class _GPUVetRequestHandler(BaseHTTPRequestHandler):
                         "text": diff.format_text(),
                     }
                 )
+                return
+
+            if path == "/api/bench/suite":
+                raw_prof = str(payload.get("profile") or "both")
+                prof: BenchProfile = (
+                    raw_prof if raw_prof in {"ai", "gaming", "both"} else "both"  # type: ignore[assignment]
+                )
+                seconds = float(payload.get("seconds") or 2.0)
+                suite = run_hardware_suite(
+                    profile=prof,
+                    duration_sec=seconds,
+                    python_exe=_resolve_python_exe(target_py),
+                    runner=self.server.runner,
+                )
+                self._send_json({"suite": suite.to_dict(), "report": suite.format_report()})
                 return
 
             if path == "/api/bench":

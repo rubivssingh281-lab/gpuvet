@@ -41,8 +41,11 @@ gpuvet snapshot diff known-good
 # Transactionally self-heal broken wheels (with live GPU verify + auto-rollback)
 gpuvet heal
 
-# Run FP16/BF16 FLOPS/Watt micro-benchmark
+# Run quick FLOPS/Watt or full Heavy AI/ML & Heavy Gaming hardware suites
 gpuvet bench --dtype fp16
+gpuvet bench --profile ai --python C:\ai-env\Scripts\python.exe
+gpuvet bench --profile gaming --python C:\ai-env\Scripts\python.exe
+gpuvet bench --profile both --python C:\ai-env\Scripts\python.exe
 
 # Monitor multi-GPU consistency, thermal slope, or VRAM contention
 gpuvet monitor multi-gpu

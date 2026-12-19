@@ -369,6 +369,22 @@
     <!-- TAB 4: BENCH & MONITOR -->
     <section id="tab-bench" class="panel">
       <div class="card">
+        <h2>Hardware Workload Suite (Heavy AI/ML &amp; Heavy Gaming)</h2>
+        <div class="btn-row">
+          <label class="metric-sub">Profile:</label>
+          <select id="suite-profile">
+            <option value="ai">Heavy AI/ML (Tensor FP16, VRAM BW, PCIe H2D/D2H, SDPA)</option>
+            <option value="gaming">Heavy Gaming (Shader FP32, 1% Low P99 Frame Pacing, Boost Clocks)</option>
+            <option value="both">Full Suite (AI/ML + Gaming)</option>
+          </select>
+          <label class="metric-sub">Load (s):</label>
+          <input class="ctrl" id="suite-sec" type="number" value="2.0" step="0.5" min="0.5" style="width:80px">
+          <button class="btn btn-primary" id="btn-suite" onclick="runSuite()">Run Hardware Suite</button>
+        </div>
+        <pre id="suite-out">Choose Heavy AI/ML, Heavy Gaming, or Full Suite and click Run Hardware Suite.</pre>
+      </div>
+
+      <div class="card">
         <h2>FLOPS/Watt Micro-Benchmark</h2>
         <div class="btn-row">
           <label class="metric-sub">Precision:</label>
@@ -585,6 +601,23 @@
       $("snap-diff-out").textContent = res.text;
     } catch (err) {
       $("snap-diff-out").textContent = "Error: " + err.message;
+    }
+  }
+
+  async function runSuite() {
+    $("btn-suite").disabled = true;
+    $("suite-out").textContent = "Running hardware attribute suite with live clock/temp/power telemetry...";
+    try {
+      const res = await api("/api/bench/suite", "POST", {
+        profile: $("suite-profile").value,
+        seconds: parseFloat($("suite-sec").value || "2.0"),
+        target_python: targetPython(),
+      });
+      $("suite-out").textContent = res.report;
+    } catch (err) {
+      $("suite-out").textContent = "Suite error: " + err.message;
+    } finally {
+      $("btn-suite").disabled = false;
     }
   }
 

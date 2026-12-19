@@ -11,6 +11,7 @@ from gpuvet import __version__
 from gpuvet.backends import detect_hardware
 from gpuvet.badge import write_badge_json
 from gpuvet.bench import run_benchmark
+from gpuvet.bench_suite import run_hardware_suite
 from gpuvet.doctor.healer import execute_self_heal, rollback_from_freeze
 from gpuvet.fingerprint import collect_fingerprint, render_html, render_json, render_markdown
 from gpuvet.monitor import (
@@ -136,6 +137,14 @@ def _cmd_precommit(args: argparse.Namespace) -> int:
 
 def _cmd_bench(args: argparse.Namespace) -> int:
     try:
+        if args.profile in {"ai", "gaming", "both"}:
+            suite = run_hardware_suite(
+                profile=args.profile,
+                duration_sec=args.seconds,
+                python_exe=args.python,
+            )
+            print(json.dumps(suite.to_dict(), indent=2) if args.json else suite.format_report())
+            return 0
         res = run_benchmark(
             matrix_size=args.size,
             iterations=args.iters,
@@ -278,6 +287,12 @@ def build_parser() -> argparse.ArgumentParser:
     p_bench.add_argument("--iters", type=int, default=40, help="Min iterations (default: 40).")
     p_bench.add_argument(
         "--seconds", type=float, default=2.0, help="Min duration in seconds (default: 2.0)."
+    )
+    p_bench.add_argument(
+        "--profile",
+        choices=("quick", "ai", "gaming", "both"),
+        default="quick",
+        help="Workload profile: quick FLOPS/W, heavy ai, heavy gaming, or both.",
     )
     p_bench.add_argument("--dtype", choices=("fp16", "bf16"), default="fp16")
     p_bench.add_argument("--python", default=None, help="Target Python executable with torch.")
