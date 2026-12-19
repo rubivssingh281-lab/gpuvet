@@ -138,6 +138,7 @@ def _cmd_bench(args: argparse.Namespace) -> int:
         res = run_benchmark(
             matrix_size=args.size,
             iterations=args.iters,
+            duration_sec=args.seconds,
             dtype=args.dtype,
             python_exe=args.python,
         )
@@ -264,7 +265,10 @@ def build_parser() -> argparse.ArgumentParser:
         help="Run a fast FP16/BF16 GEMM micro-benchmark and report FLOPS/Watt score.",
     )
     p_bench.add_argument("--size", type=int, default=4096, help="Square GEMM size (default: 4096).")
-    p_bench.add_argument("--iters", type=int, default=40, help="Iterations (default: 40).")
+    p_bench.add_argument("--iters", type=int, default=40, help="Min iterations (default: 40).")
+    p_bench.add_argument(
+        "--seconds", type=float, default=2.0, help="Min duration in seconds (default: 2.0)."
+    )
     p_bench.add_argument("--dtype", choices=("fp16", "bf16"), default="fp16")
     p_bench.add_argument("--python", default=None, help="Target Python executable with torch.")
     p_bench.add_argument("--json", action="store_true", help="Output machine-readable JSON.")

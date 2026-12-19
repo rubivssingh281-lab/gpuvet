@@ -10,6 +10,8 @@ from pathlib import Path
 from gpuvet.backends.base import CommandRunner, default_command_runner
 from gpuvet.models import DLLCheckResult
 
+MSVC_DLL_PREFIXES = ("msvcp140", "vcruntime140", "vcomp140")
+
 CRITICAL_DLL_PREFIXES = (
     "cudart",
     "cublas",
@@ -138,7 +140,7 @@ def resolve_windows_dlls(
             result.missing.append(dll)
         else:
             result.resolved[dll] = matches[0]
-            if len(matches) > 1:
+            if len(matches) > 1 and not dll.lower().startswith(MSVC_DLL_PREFIXES):
                 result.shadowed[dll] = matches
 
     return result

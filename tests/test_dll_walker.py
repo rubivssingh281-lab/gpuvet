@@ -81,3 +81,18 @@ class TestDLLWalker(unittest.TestCase):
         res = inspect_linux_so(Path("libtorch_cuda.so"), runner=lambda _: (0, fake_ldd, ""))
         self.assertEqual(res.missing, ["libcudnn.so.9"])
         self.assertIn("libcudart.so.12", res.resolved)
+
+    def test_msvc_duplicate_not_flagged_as_shadowed_gpu_dll(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            dir_a = root / "torch_lib"
+            dir_b = root / "System32"
+            dir_a.mkdir()
+            dir_b.mkdir()
+            dll_path = dir_a / "torch_cuda.dll"
+            dll_path.write_bytes(_build_minimal_pe64_with_imports(["msvcp140.dll"]))
+            (dir_a / "msvcp140.dll").write_bytes(b"MZ")
+            (dir_b / "msvcp140.dll").write_bytes(b"MZ")
+            res = resolve_windows_dlls(dll_path, search_dirs=[dir_a, dir_b])
+            self.assertEqual(res.missing, [])
+            self.assertEqual(res.shadowed, {})

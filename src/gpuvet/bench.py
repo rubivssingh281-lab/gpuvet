@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import sys
+import threading
 from dataclasses import asdict, dataclass
 from importlib import resources
 from typing import Any
@@ -103,15 +104,28 @@ def compute_bench_result(
     )
 
 
+def _sample_power_once(runner: CommandRunner) -> float | None:
+    code, out, _ = runner(["nvidia-smi", "--query-gpu=power.draw", "--format=csv,noheader,nounits"])
+    if code != 0:
+        return None
+    for line in out.splitlines():
+        try:
+            return float(line.strip())
+        except ValueError:
+            continue
+    return None
+
+
 def run_benchmark(
     *,
     matrix_size: int = 4096,
     iterations: int = 40,
+    duration_sec: float = 2.0,
     dtype: str = "fp16",
     python_exe: str | None = None,
     runner: CommandRunner | None = None,
 ) -> BenchResult:
-    """Run an isolated PyTorch GEMM micro-benchmark on the active GPU."""
+    """Run an isolated PyTorch GEMM micro-benchmark with concurrent active power sampling."""
     run = runner or default_command_runner
     hw = detect_hardware(runner=run)
     if hw.backend == "cpu" or not hw.devices:
@@ -122,6 +136,7 @@ def run_benchmark(
     torch_dtype = "torch.bfloat16" if dtype == "bf16" else "torch.float16"
     py = python_exe or sys.executable
 
+    # Run at least `iterations` and keep GPU loaded for `duration_sec` so power telemetry peaks
     script = (
         "import json, time, torch; "
         f"dev = '{device_str}'; "
@@ -130,29 +145,51 @@ def run_benchmark(
         f"b = torch.randn(({matrix_size}, {matrix_size}), device=dev, dtype=dt); "
         "sync = torch.mps.synchronize if dev == 'mps' else torch.cuda.synchronize; "
         "_ = a @ b; sync(); "
-        "t0 = time.perf_counter(); "
-        f"[a @ b for _ in range({iterations})]; "
+        "t0 = time.perf_counter(); iters = 0; "
+        f"while iters < {iterations} or (time.perf_counter() - t0) < {duration_sec}: "
+        "    _ = a @ b; iters += 1; "
         "sync(); "
         "dt_s = time.perf_counter() - t0; "
-        "print(json.dumps({'elapsed_sec': dt_s}))"
+        "print(json.dumps({'elapsed_sec': dt_s, 'iterations': iters}))"
     )
-    code, stdout, stderr = run([py, "-c", script])
+
+    power_samples: list[float] = []
+    stop_event = threading.Event()
+
+    def _poll_power() -> None:
+        while not stop_event.is_set():
+            val = _sample_power_once(run)
+            if val is not None and val > 0:
+                power_samples.append(val)
+            stop_event.wait(0.2)
+
+    sampler = threading.Thread(target=_poll_power, daemon=True)
+    if hw.backend == "cuda":
+        sampler.start()
+
+    try:
+        code, stdout, stderr = run([py, "-c", script])
+    finally:
+        stop_event.set()
+        if sampler.is_alive():
+            sampler.join(timeout=1.0)
+
     if code != 0:
         raise RuntimeError(f"Benchmark subprocess failed: {stderr.strip() or stdout.strip()}")
 
     payload = json.loads(stdout.strip().splitlines()[-1])
     elapsed_sec = float(payload["elapsed_sec"])
+    actual_iters = int(payload.get("iterations", iterations))
 
-    # Sample post-load power draw
-    post_hw = detect_hardware(runner=run)
-    power_w = post_hw.devices[0].power_draw_w if post_hw.devices else hw.devices[0].power_draw_w
+    # Use peak active power captured during the GEMM loop (fallback to hardware probe)
+    power_w = max(power_samples) if power_samples else hw.devices[0].power_draw_w
 
     return compute_bench_result(
         gpu_name=device_name,
         backend=hw.backend,
         dtype=dtype,
         matrix_size=matrix_size,
-        iterations=iterations,
+        iterations=actual_iters,
         elapsed_sec=elapsed_sec,
         power_draw_w=power_w,
     )

@@ -5,6 +5,7 @@ from __future__ import annotations
 import html
 import json
 import platform
+import re
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
@@ -18,15 +19,25 @@ from gpuvet.doctor.wheels import (
     find_torch_native_binaries,
     scan_installed_wheels,
 )
-from gpuvet.models import Fingerprint
+from gpuvet.models import DLLCheckResult, Fingerprint
+
+_CUDNN_DLL_RE = re.compile(r"cudnn(?:64_|\.so\.)(\d+)", re.IGNORECASE)
 
 
-def _probe_cudnn_version(site_packages: list[str] | None = None) -> str | None:
-    """Read cuDNN version from installed nvidia-cudnn wheel metadata without importing torch."""
+def _probe_cudnn_version(
+    site_packages: list[str] | None = None,
+    dll_checks: list[DLLCheckResult] | None = None,
+) -> str | None:
+    """Read cuDNN version from wheel metadata or infer bundled major version from DLL imports."""
     for wheel in scan_installed_wheels(
         ("nvidia-cudnn-cu12", "nvidia-cudnn-cu11"), site_packages=site_packages
     ):
         return wheel.version
+    for check in dll_checks or []:
+        resolved = getattr(check, "resolved", {})
+        for dll_name in resolved:
+            if m := _CUDNN_DLL_RE.search(str(dll_name)):
+                return f"{m.group(1)}.x (bundled)"
     return None
 
 
@@ -67,7 +78,7 @@ def collect_fingerprint(
         driver_version=hw.driver_version,
         driver_max_cuda=hw.driver_max_cuda,
         nvcc_version=hw.nvcc_version,
-        cudnn_version=_probe_cudnn_version(site_packages=site_pkgs),
+        cudnn_version=_probe_cudnn_version(site_packages=site_pkgs, dll_checks=dll_checks),
         devices=hw.devices,
         wheels=wheels,
         dll_checks=dll_checks,
