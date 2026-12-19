@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>gpuvet — GPU Utility Suite</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --surface: #1e293b;
+    --surface-2: #263348;
+    --border: #334155;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --accent-hover: #0ea5e9;
+    --ok: #22c55e;
+    --warn: #f59e0b;
+    --err: #ef4444;
+    --radius: 10px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.45;
+  }
+  /* Top Glary-style Utility Header */
+  .topbar {
+    background: #0b1220;
+    border-bottom: 1px solid var(--border);
+    padding: 0.85rem 1.5rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+  }
+  .brand-icon {
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
+    background: linear-gradient(135deg, #0284c7, #22c55e);
+    display: grid;
+    place-items: center;
+    font-weight: 800;
+    font-size: 1rem;
+    color: #fff;
+  }
+  .brand h1 { margin: 0; font-size: 1.15rem; letter-spacing: 0.02em; }
+  .brand small { color: var(--muted); font-size: 0.8rem; }
+  .env-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+  .env-bar label { font-size: 0.82rem; color: var(--muted); }
+  .env-bar input {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 6px;
+    padding: 0.42rem 0.65rem;
+    min-width: 220px;
+    font-family: ui-monospace, Consolas, monospace;
+    font-size: 0.85rem;
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.22rem 0.65rem;
+    border-radius: 999px;
+    font-size: 0.76rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .pill-ok { background: rgba(34, 197, 94, 0.16); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.4); }
+  .pill-warn { background: rgba(245, 158, 11, 0.16); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.4); }
+  .pill-error { background: rgba(239, 68, 68, 0.16); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.4); }
+  .pill-info { background: rgba(56, 189, 248, 0.16); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.4); }
+
+  /* Tabs */
+  .tabs {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 0 1.5rem;
+    display: flex;
+    gap: 0.25rem;
+    overflow-x: auto;
+  }
+  .tab-btn {
+    background: transparent;
+    border: none;
+    border-bottom: 3px solid transparent;
+    color: var(--muted);
+    padding: 0.85rem 1.15rem;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .tab-btn:hover { color: var(--text); }
+  .tab-btn.active {
+    color: var(--accent);
+    border-bottom-color: var(--accent);
+  }
+
+  /* Main Content */
+  .container {
+    max-width: 1120px;
+    margin: 1.25rem auto 2.5rem;
+    padding: 0 1.5rem;
+  }
+  .panel { display: none; }
+  .panel.active { display: block; }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    gap: 1rem;
+    margin-bottom: 1.25rem;
+  }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1.1rem 1.2rem;
+    margin-bottom: 1rem;
+  }
+  .card h2 {
+    margin: 0 0 0.75rem;
+    font-size: 0.98rem;
+    color: #e2e8f0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .metric-label { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .metric-val { font-size: 1.3rem; font-weight: 700; margin-top: 0.2rem; }
+  .metric-sub { font-size: 0.82rem; color: var(--muted); margin-top: 0.15rem; }
+
+  /* Progress bar */
+  .bar-track {
+    height: 10px;
+    background: #0f172a;
+    border-radius: 999px;
+    overflow: hidden;
+    margin-top: 0.5rem;
+    border: 1px solid var(--border);
+  }
+  .bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #0ea5e9, #22c55e);
+    width: 0%;
+    transition: width 0.25s ease;
+  }
+
+  /* Buttons & Inputs */
+  .btn-row { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 0.9rem; align-items: center; }
+  button.btn {
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text);
+    padding: 0.52rem 0.95rem;
+    border-radius: 7px;
+    font-size: 0.86rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  button.btn:hover { background: #334155; }
+  button.btn:disabled { opacity: 0.55; cursor: not-allowed; }
+  button.btn-primary { background: #0284c7; border-color: #0ea5e9; color: #fff; }
+  button.btn-primary:hover { background: #0369a1; }
+  button.btn-success { background: #15803d; border-color: #22c55e; color: #fff; }
+  button.btn-success:hover { background: #166534; }
+  button.btn-warn { background: #b45309; border-color: #f59e0b; color: #fff; }
+  select, input.ctrl {
+    background: #0f172a;
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 6px;
+    padding: 0.45rem 0.65rem;
+    font-size: 0.86rem;
+  }
+
+  /* Glary-style Checkbox Grid */
+  .check-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 0.65rem;
+  }
+  .check-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.6rem;
+    background: #0f172a;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.7rem 0.85rem;
+    cursor: pointer;
+  }
+  .check-item input { margin-top: 0.2rem; accent-color: var(--accent); width: 16px; height: 16px; }
+  .check-item strong { display: block; font-size: 0.88rem; }
+  .check-item span { font-size: 0.78rem; color: var(--muted); }
+
+  /* Tables & Code */
+  table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+  th, td { text-align: left; padding: 0.55rem 0.65rem; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-weight: 600; font-size: 0.78rem; text-transform: uppercase; }
+  pre {
+    background: #0b1220;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.85rem;
+    overflow-x: auto;
+    font-family: ui-monospace, Consolas, monospace;
+    font-size: 0.82rem;
+    color: #e2e8f0;
+    margin: 0.6rem 0 0;
+    white-space: pre-wrap;
+  }
+  .finding {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.8rem 0.95rem;
+    margin-bottom: 0.65rem;
+    background: #0f172a;
+  }
+  .finding-head { display: flex; align-items: center; gap: 0.55rem; flex-wrap: wrap; }
+  .finding p { margin: 0.35rem 0 0; color: var(--muted); font-size: 0.84rem; }
+  .status-line { font-size: 0.84rem; color: var(--muted); margin-top: 0.5rem; }
+</style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon">GV</div>
+      <div>
+        <h1>gpuvet <small id="ver-label">v0.3.0</small></h1>
+        <small>Local GPU Utility Suite — Manual Control</small>
+      </div>
+      <span id="global-badge" class="pill pill-info">Loading...</span>
+    </div>
+    <div class="env-bar">
+      <label for="target-python">Target Env:</label>
+      <input id="target-python" type="text" placeholder="Active venv (or e.g. C:\ai-env)">
+      <button class="btn btn-primary" onclick="loadOverview()">Refresh</button>
+    </div>
+  </header>
+
+  <nav class="tabs">
+    <button class="tab-btn active" onclick="switchTab('overview', this)">Overview</button>
+    <button class="tab-btn" onclick="switchTab('maintenance', this)">1-Click Maintenance</button>
+    <button class="tab-btn" onclick="switchTab('snapshots', this)">Snapshots &amp; Diff</button>
+    <button class="tab-btn" onclick="switchTab('bench', this)">Bench &amp; Monitor</button>
+    <button class="tab-btn" onclick="switchTab('fingerprint', this)">Fingerprint &amp; Badge</button>
+  </nav>
+
+  <main class="container">
+    <!-- TAB 1: OVERVIEW -->
+    <section id="tab-overview" class="panel active">
+      <div class="grid">
+        <div class="card">
+          <div class="metric-label">Primary GPU</div>
+          <div class="metric-val" id="ov-gpu">—</div>
+          <div class="metric-sub" id="ov-backend">Backend: —</div>
+        </div>
+        <div class="card">
+          <div class="metric-label">Driver &amp; CUDA</div>
+          <div class="metric-val" id="ov-driver">—</div>
+          <div class="metric-sub" id="ov-cudnn">cuDNN: —</div>
+        </div>
+        <div class="card">
+          <div class="metric-label">VRAM Usage</div>
+          <div class="metric-val" id="ov-vram">—</div>
+          <div class="bar-track"><div class="bar-fill" id="ov-vram-bar"></div></div>
+        </div>
+        <div class="card">
+          <div class="metric-label">Thermals &amp; Power</div>
+          <div class="metric-val" id="ov-temp">—</div>
+          <div class="metric-sub" id="ov-power">Power: —</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Installed GPU Wheels <span class="metric-sub" id="ov-os"></span></h2>
+        <table>
+          <thead><tr><th>Package</th><th>Version</th><th>Tag</th><th>CUDA</th></tr></thead>
+          <tbody id="ov-wheels"><tr><td colspan="4">Loading...</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TAB 2: 1-CLICK MAINTENANCE -->
+    <section id="tab-maintenance" class="panel">
+      <div class="card">
+        <h2>Select Maintenance Modules (Manual Control)</h2>
+        <div class="check-grid">
+          <label class="check-item">
+            <input type="checkbox" id="chk-wheels" checked>
+            <div><strong>PyTorch &amp; CUDA/ROCm Wheel Matrix</strong><span>Detects CPU-only torch, mixed cu12x builds, and Blackwell sm_120 requirements.</span></div>
+          </label>
+          <label class="check-item">
+            <input type="checkbox" id="chk-dlls" checked>
+            <div><strong>Native DLL / .so Dependency Walk</strong><span>Parses Windows PE imports &amp; Linux ldd for missing or shadowed GPU libs.</span></div>
+          </label>
+          <label class="check-item">
+            <input type="checkbox" id="chk-eol" checked>
+            <div><strong>NVIDIA Driver EOL Security Check</strong><span>Checks installed driver branch offline against security patch windows.</span></div>
+          </label>
+          <label class="check-item">
+            <input type="checkbox" id="chk-multigpu" checked>
+            <div><strong>Multi-GPU Consistency</strong><span>Flags mixed architectures or VRAM asymmetry that cause DDP drift.</span></div>
+          </label>
+          <label class="check-item">
+            <input type="checkbox" id="chk-budget" checked>
+            <div><strong>gpu-budget.toml Validation</strong><span>Validates declarative pytest VRAM &amp; fragmentation budgets.</span></div>
+          </label>
+          <label class="check-item">
+            <input type="checkbox" id="chk-nvcc">
+            <div><strong>System nvcc vs. Torch CUDA</strong><span>Enable only when compiling native C++/CUDA extensions (e.g., flash-attn).</span></div>
+          </label>
+        </div>
+
+        <div class="btn-row">
+          <button class="btn btn-primary" id="btn-scan" onclick="runScan()">Scan for Issues</button>
+          <button class="btn" onclick="runHeal(true)">Preview Fix Plan (Dry-Run)</button>
+          <button class="btn btn-success" onclick="runHeal(false)">Heal Selected (with Rollback)</button>
+          <button class="btn btn-warn" onclick="runRollback()">Rollback Last Heal</button>
+        </div>
+        <div class="status-line" id="maint-status">Choose modules above and click Scan for Issues.</div>
+      </div>
+
+      <div class="card">
+        <h2>Diagnostic Findings</h2>
+        <div id="maint-findings"><p class="metric-sub">No scan run yet.</p></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: SNAPSHOTS & DIFF -->
+    <section id="tab-snapshots" class="panel">
+      <div class="card">
+        <h2>Save Known-Good Snapshot</h2>
+        <div class="btn-row">
+          <input class="ctrl" id="snap-name" type="text" value="known-good" placeholder="Snapshot name">
+          <button class="btn btn-primary" onclick="saveSnap()">Save Snapshot</button>
+        </div>
+        <div class="status-line" id="snap-save-status"></div>
+      </div>
+
+      <div class="card">
+        <h2>Diff Current Environment Against Snapshot</h2>
+        <div class="btn-row">
+          <select id="snap-select"></select>
+          <button class="btn btn-primary" onclick="diffSnap()">Run Diff ("What Broke?")</button>
+        </div>
+        <pre id="snap-diff-out">Select a saved snapshot and click Run Diff.</pre>
+      </div>
+    </section>
+
+    <!-- TAB 4: BENCH & MONITOR -->
+    <section id="tab-bench" class="panel">
+      <div class="card">
+        <h2>FLOPS/Watt Micro-Benchmark</h2>
+        <div class="btn-row">
+          <label class="metric-sub">Precision:</label>
+          <select id="bench-dtype"><option value="fp16">FP16</option><option value="bf16">BF16</option></select>
+          <label class="metric-sub">Duration (s):</label>
+          <input class="ctrl" id="bench-sec" type="number" value="2.0" step="0.5" min="0.5" style="width:80px">
+          <label class="metric-sub">Matrix:</label>
+          <input class="ctrl" id="bench-size" type="number" value="4096" step="1024" min="1024" style="width:90px">
+          <button class="btn btn-primary" id="btn-bench" onclick="runBench()">Run Benchmark</button>
+        </div>
+        <div class="bar-track" style="margin-top:0.85rem"><div class="bar-fill" id="bench-bar"></div></div>
+        <pre id="bench-out">Click Run Benchmark to measure live TFLOPS and loaded wattage.</pre>
+      </div>
+
+      <div class="card">
+        <h2>Hardware Monitors (Manual Triggers)</h2>
+        <div class="btn-row">
+          <button class="btn" onclick="runMonitor('multi-gpu')">Check Multi-GPU</button>
+          <button class="btn" onclick="runMonitor('thermal')">Sample Thermal Headroom (4s)</button>
+          <button class="btn" onclick="runMonitor('contention')">Check VRAM Contention</button>
+        </div>
+        <pre id="monitor-out">Select a monitor above to inspect live GPU telemetry.</pre>
+      </div>
+    </section>
+
+    <!-- TAB 5: FINGERPRINT & BADGE -->
+    <section id="tab-fingerprint" class="panel">
+      <div class="card">
+        <h2>Shareable Fingerprint &amp; CI Badge</h2>
+        <div class="btn-row">
+          <select id="fp-format">
+            <option value="md">Markdown (GitHub Issue)</option>
+            <option value="json">JSON (Machine-Readable)</option>
+            <option value="html">HTML Report</option>
+          </select>
+          <button class="btn btn-primary" onclick="genFingerprint()">Generate Fingerprint</button>
+          <button class="btn" onclick="copyFingerprint()">Copy Output</button>
+        </div>
+        <pre id="fp-out">Click Generate Fingerprint to create a shareable card.</pre>
+      </div>
+      <div class="card">
+        <h2>Shields.io CI Badge Endpoint JSON</h2>
+        <pre id="badge-out">{}</pre>
+      </div>
+    </section>
+  </main>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const targetPython = () => $("target-python").value.trim();
+
+  function switchTab(name, btn) {
+    document.querySelectorAll(".panel").forEach((p) => p.classList.remove("active"));
+    document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+    $("tab-" + name).classList.add("active");
+    btn.classList.add("active");
+  }
+
+  function setBadge(badge) {
+    const el = $("global-badge");
+    el.textContent = badge.message || "unknown";
+    el.className = "pill " + (
+      badge.color === "red" ? "pill-error" : badge.color === "yellow" ? "pill-warn" : "pill-ok"
+    );
+  }
+
+  function populateSnapshots(list) {
+    const sel = $("snap-select");
+    sel.innerHTML = "";
+    if (!list || list.length === 0) {
+      sel.innerHTML = '<option value="">(no snapshots saved yet)</option>';
+      return;
+    }
+    list.forEach((n) => {
+      const opt = document.createElement("option");
+      opt.value = n;
+      opt.textContent = n;
+      sel.appendChild(opt);
+    });
+  }
+
+  async function api(url, method = "GET", body = null) {
+    const opts = { method, headers: { "Content-Type": "application/json" } };
+    if (body !== null) opts.body = JSON.stringify(body);
+    const resp = await fetch(url, opts);
+    const data = await resp.json();
+    if (!resp.ok) throw new Error(data.error || ("HTTP " + resp.status));
+    return data;
+  }
+
+  async function loadOverview() {
+    try {
+      const py = targetPython();
+      const q = py ? ("?python=" + encodeURIComponent(py)) : "";
+      const data = await api("/api/overview" + q);
+      $("ver-label").textContent = "v" + data.version;
+      if (!py && data.default_python) $("target-python").value = data.default_python;
+      setBadge(data.badge);
+      populateSnapshots(data.snapshots);
+
+      const fp = data.fingerprint;
+      const dev = (fp.devices && fp.devices[0]) || null;
+      $("ov-gpu").textContent = dev ? dev.name : "No GPU Detected";
+      $("ov-backend").textContent = "Backend: " + (fp.backend || "cpu").toUpperCase();
+      $("ov-driver").textContent = fp.driver_version || "N/A";
+      $("ov-cudnn").textContent = "Max CUDA: " + (fp.driver_max_cuda || "N/A") + " · cuDNN: " + (fp.cudnn_version || "N/A");
+      $("ov-os").textContent = fp.os_name + " " + fp.os_release + " · Python " + fp.python_version;
+
+      if (dev && dev.vram_total_mb) {
+        const used = dev.vram_used_mb || 0;
+        const pct = Math.min(100, Math.round((used / dev.vram_total_mb) * 100));
+        $("ov-vram").textContent = used + " / " + dev.vram_total_mb + " MB";
+        $("ov-vram-bar").style.width = pct + "%";
+      } else {
+        $("ov-vram").textContent = "N/A";
+        $("ov-vram-bar").style.width = "0%";
+      }
+      $("ov-temp").textContent = dev && dev.temperature_c != null ? (dev.temperature_c + " °C") : "N/A";
+      $("ov-power").textContent = "Power: " + (dev && dev.power_draw_w != null ? (dev.power_draw_w + " W") : "N/A");
+
+      const tbody = $("ov-wheels");
+      if (!fp.wheels || fp.wheels.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="4" class="metric-sub">No tracked GPU wheels in selected environment.</td></tr>';
+      } else {
+        tbody.innerHTML = fp.wheels.map((w) =>
+          `<tr><td><code>${w.name}</code></td><td>${w.version}</td><td>${w.local_tag || "-"}</td><td>${w.cuda_version || "-"}</td></tr>`
+        ).join("");
+      }
+      $("badge-out").textContent = JSON.stringify(data.badge, null, 2);
+    } catch (err) {
+      $("maint-status").textContent = "Error: " + err.message;
+    }
+  }
+
+  function renderFindings(findings) {
+    const host = $("maint-findings");
+    if (!findings || findings.length === 0) {
+      host.innerHTML = '<p class="metric-sub">No findings returned.</p>';
+      return;
+    }
+    host.innerHTML = findings.map((f) => {
+      const cls = f.severity === "error" ? "pill-error" : f.severity === "warn" ? "pill-warn" : f.severity === "ok" ? "pill-ok" : "pill-info";
+      const fixHtml = f.fix_command ? `<pre>$ ${f.fix_command}</pre>` : "";
+      return `<div class="finding"><div class="finding-head"><span class="pill ${cls}">${f.severity}</span><code>${f.code}</code><strong>${f.title}</strong></div><p>${f.detail}</p>${fixHtml}</div>`;
+    }).join("");
+  }
+
+  async function runScan() {
+    $("maint-status").textContent = "Scanning selected modules...";
+    try {
+      const data = await api("/api/scan", "POST", {
+        target_python: targetPython(),
+        check_wheels: $("chk-wheels").checked,
+        check_dlls: $("chk-dlls").checked,
+        check_eol: $("chk-eol").checked,
+        check_multi_gpu: $("chk-multigpu").checked,
+        check_budget: $("chk-budget").checked,
+        check_nvcc: $("chk-nvcc").checked,
+      });
+      setBadge(data.badge);
+      renderFindings(data.findings);
+      $("maint-status").textContent = "Scan complete (" + data.findings.length + " item(s)).";
+    } catch (err) {
+      $("maint-status").textContent = "Scan error: " + err.message;
+    }
+  }
+
+  async function runHeal(dryRun) {
+    if (!dryRun && !confirm("Apply transactional self-heal with snapshot & automatic rollback?")) return;
+    $("maint-status").textContent = dryRun ? "Building dry-run plan..." : "Healing environment & running live GPU smoke test...";
+    try {
+      const res = await api("/api/heal", "POST", { target_python: targetPython(), dry_run: dryRun });
+      const cmds = (res.actions_executed || []).map((c) => "$ " + c).join("\n");
+      $("maint-status").textContent = res.message;
+      if (cmds) {
+        $("maint-findings").innerHTML = `<div class="finding"><strong>${dryRun ? "Dry-Run Repair Plan" : "Executed Repair Actions"}</strong><pre>${cmds}</pre></div>` + $("maint-findings").innerHTML;
+      }
+      if (!dryRun) await loadOverview();
+    } catch (err) {
+      $("maint-status").textContent = "Heal error: " + err.message;
+    }
+  }
+
+  async function runRollback() {
+    if (!confirm("Restore packages from the last pre-heal snapshot?")) return;
+    $("maint-status").textContent = "Rolling back...";
+    try {
+      const res = await api("/api/rollback", "POST", { name: "pre-heal" });
+      $("maint-status").textContent = res.ok ? "Rollback succeeded." : ("Rollback failed: " + res.output);
+      await loadOverview();
+    } catch (err) {
+      $("maint-status").textContent = "Rollback error: " + err.message;
+    }
+  }
+
+  async function saveSnap() {
+    try {
+      const res = await api("/api/snapshots/save", "POST", {
+        name: $("snap-name").value.trim() || "known-good",
+        target_python: targetPython(),
+      });
+      $("snap-save-status").textContent = "Saved snapshot '" + res.name + "' to " + res.saved;
+      populateSnapshots(res.snapshots);
+    } catch (err) {
+      $("snap-save-status").textContent = "Error: " + err.message;
+    }
+  }
+
+  async function diffSnap() {
+    const name = $("snap-select").value;
+    if (!name) { $("snap-diff-out").textContent = "Save a snapshot first."; return; }
+    try {
+      const res = await api("/api/snapshots/diff", "POST", { name, target_python: targetPython() });
+      $("snap-diff-out").textContent = res.text;
+    } catch (err) {
+      $("snap-diff-out").textContent = "Error: " + err.message;
+    }
+  }
+
+  async function runBench() {
+    $("btn-bench").disabled = true;
+    $("bench-out").textContent = "Running GEMM benchmark with concurrent power sampling...";
+    try {
+      const res = await api("/api/bench", "POST", {
+        dtype: $("bench-dtype").value,
+        seconds: parseFloat($("bench-sec").value || "2.0"),
+        size: parseInt($("bench-size").value || "4096", 10),
+        target_python: targetPython(),
+      });
+      $("bench-out").textContent = res.card;
+      const pct = Math.min(100, Math.round(res.result.spec_efficiency_pct || 0));
+      $("bench-bar").style.width = pct + "%";
+    } catch (err) {
+      $("bench-out").textContent = "Benchmark error: " + err.message;
+    } finally {
+      $("btn-bench").disabled = false;
+    }
+  }
+
+  async function runMonitor(kind) {
+    $("monitor-out").textContent = "Sampling " + kind + "...";
+    try {
+      const res = await api("/api/monitor/" + kind, "POST", { duration: 4.0, interval: 2.0 });
+      if (kind === "multi-gpu") {
+        $("monitor-out").textContent = res.findings.map((f) => `[${f.severity.toUpperCase()}] ${f.code}: ${f.title}\n${f.detail}`).join("\n\n");
+      } else {
+        $("monitor-out").textContent = res.text;
+      }
+    } catch (err) {
+      $("monitor-out").textContent = "Monitor error: " + err.message;
+    }
+  }
+
+  async function genFingerprint() {
+    try {
+      const res = await api("/api/fingerprint", "POST", {
+        format: $("fp-format").value,
+        target_python: targetPython(),
+      });
+      $("fp-out").textContent = res.content;
+      $("badge-out").textContent = JSON.stringify(res.badge, null, 2);
+    } catch (err) {
+      $("fp-out").textContent = "Error: " + err.message;
+    }
+  }
+
+  async function copyFingerprint() {
+    await navigator.clipboard.writeText($("fp-out").textContent);
+  }
+
+  loadOverview();
+</script>
+</body>
+</html>
