@@ -26,6 +26,7 @@ from gpuvet.snapshot import (
     load_snapshot,
     save_snapshot,
 )
+from gpuvet.ui.server import launch_ui
 
 
 def _cmd_doctor(args: argparse.Namespace) -> int:
@@ -178,6 +179,15 @@ def _cmd_monitor(args: argparse.Namespace) -> int:
     return 2
 
 
+def _cmd_ui(args: argparse.Namespace) -> int:
+    return launch_ui(
+        host=args.host,
+        port=args.port,
+        default_python=args.python,
+        open_browser=not args.no_browser,
+    )
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="gpuvet",
@@ -291,6 +301,16 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_cont.add_argument("--json", action="store_true")
     p_mon.set_defaults(func=_cmd_monitor)
+
+    p_ui = sub.add_parser(
+        "ui",
+        help="Launch the local Glary Utilities-style desktop web interface.",
+    )
+    p_ui.add_argument("--host", default="127.0.0.1", help="Bind host (default: 127.0.0.1).")
+    p_ui.add_argument("--port", type=int, default=8765, help="Bind port (default: 8765).")
+    p_ui.add_argument("--python", default=None, help="Default target Python env (e.g. C:\\ai-env).")
+    p_ui.add_argument("--no-browser", action="store_true", help="Do not auto-open the browser.")
+    p_ui.set_defaults(func=_cmd_ui)
 
     return parser
 
