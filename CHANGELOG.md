@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.3.0 — 2026-12-19
+
+- **Desktop Utility Interface (`gpuvet ui`):** Zero-dependency local HTTP server (`127.0.0.1:8765`) and Glary Utilities-inspired single-page interface with 5 tabs (`Overview`, `1-Click Maintenance` with manual module checkboxes, `Snapshots & Diff`, `Bench & Monitor`, and `Fingerprint & Badge`).
+- **Concurrent Bench Wattage (`gpuvet bench --seconds`):** Samples `nvidia-smi` power concurrently during a sustained GEMM window so fast GPUs (e.g., RTX 5070/4090) report true loaded wattage and TFLOPS/W.
+- **Refined Windows DLL Checks:** Ignores normal Windows MSVC runtime copies in `GPUVET007` shadowing warnings (while keeping missing-DLL detection in `GPUVET006`) and infers bundled cuDNN major versions (`9.x (bundled)`) directly from `cudnn64_*.dll`.
+
 ## v0.2.0 — 2026-12-17
 
 - **Driver EOL Local Check (`GPUVET009`):** Bundled `data/driver_eol.json` checking installed NVIDIA driver branches offline against security/EOL windows.

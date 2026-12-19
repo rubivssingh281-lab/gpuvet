@@ -8,6 +8,7 @@
 
 ## What `gpuvet` Solves
 
+- **Desktop Utility Interface (`gpuvet ui`):** Zero-dependency, Glary Utilities-style local web app (`127.0.0.1:8765`) with manual checkboxes for 1-Click Maintenance, dry-run/heal/rollback, Snapshot & Diff, FLOPS/Watt bench, Hardware Monitors, and Fingerprint/Badge export.
 - **Native DLL & `.so` Dependency Walker (`gpuvet doctor`):** Parses Windows PE import tables (`cudart`, `cublas`, `cudnn`, MSVC runtime) and Linux `ldd` trees without importing a broken `torch`, pinpointing `WinError 126/127`, `PATH` shadowing, Blackwell `sm_120` `cu128` requirements, mixed `cu12x` wheels, and offline NVIDIA driver EOL windows.
 - **External Venv Support (`--python`):** Inspect `C:\ai-env` or any target venv from `uvx`/`uv run` without duplicating PyTorch.
 - **Known-Good Snapshot & Diff (`gpuvet snapshot save|diff`):** Save a working GPU/env state; when something breaks next week, diff in one command to see the exact driver, cuDNN, or wheel that drifted.
@@ -21,6 +22,9 @@
 
 ```bash
 uv pip install -e ".[dev]"
+
+# Launch the Glary Utilities-style local desktop interface
+gpuvet ui --python C:\ai-env
 
 # Diagnose active or external Python environment
 gpuvet doctor
@@ -76,7 +80,7 @@ def test_model_step():
 ```yaml
 repos:
   - repo: https://github.com/rubivssingh281-lab/gpuvet
-    rev: v0.2.0
+    rev: v0.3.0
     hooks:
       - id: gpuvet-env-check
 ```
