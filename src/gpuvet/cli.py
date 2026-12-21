@@ -12,7 +12,12 @@ from gpuvet.backends import detect_hardware
 from gpuvet.badge import write_badge_json
 from gpuvet.bench import run_benchmark
 from gpuvet.bench_suite import run_hardware_suite
-from gpuvet.doctor.healer import execute_self_heal, rollback_from_freeze
+from gpuvet.doctor.healer import (
+    execute_self_heal,
+    heal_and_run_command,
+    load_heal_history,
+    rollback_from_freeze,
+)
 from gpuvet.fingerprint import collect_fingerprint, render_html, render_json, render_markdown
 from gpuvet.monitor import (
     check_multi_gpu_consistency,
@@ -20,6 +25,11 @@ from gpuvet.monitor import (
     sample_thermal_headroom,
 )
 from gpuvet.precommit import run_precommit_checks
+from gpuvet.process_guard import (
+    inspect_gpu_processes,
+    scan_gpu_caches,
+    terminate_gpu_process,
+)
 from gpuvet.snapshot import (
     DEFAULT_SNAPSHOT_DIR,
     diff_fingerprints,
@@ -41,11 +51,35 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
 
 
 def _cmd_heal(args: argparse.Namespace) -> int:
-    fp = collect_fingerprint(check_nvcc=False, target_python=args.python)
     snap_dir = Path(args.snapshot_dir)
+    if args.history:
+        history = load_heal_history(snap_dir.parent / "heal_history.jsonl", limit=args.limit)
+        if args.json:
+            print(json.dumps(history, indent=2))
+        elif not history:
+            print("No self-heal history recorded yet.")
+        else:
+            for item in history:
+                status = (
+                    "HEALED"
+                    if item.get("healed")
+                    else ("ROLLED_BACK" if item.get("rolled_back") else "FAILED")
+                )
+                print(
+                    f"[{item.get('timestamp_utc', '')}] {status} ({item.get('backend', '')}) — "
+                    f"{item.get('message', '')}"
+                )
+        return 0
+
+    fp = collect_fingerprint(check_nvcc=False, target_python=args.python)
 
     if not args.yes:
-        plan = execute_self_heal(fp, snapshot_dir=snap_dir, dry_run=True)
+        plan = execute_self_heal(
+            fp,
+            snapshot_dir=snap_dir,
+            dry_run=True,
+            target_python=args.python,
+        )
         if not plan.actions_executed:
             print(plan.message)
             return 0 if plan.healed else 1
@@ -61,6 +95,7 @@ def _cmd_heal(args: argparse.Namespace) -> int:
         fp,
         snapshot_dir=snap_dir,
         dry_run=False,
+        target_python=args.python,
         save_snapshot_fn=lambda name: save_snapshot(fp, name=name, snapshot_dir=snap_dir),
     )
     print(result.message)
@@ -69,9 +104,66 @@ def _cmd_heal(args: argparse.Namespace) -> int:
 
 def _cmd_rollback(args: argparse.Namespace) -> int:
     freeze_path = Path(args.snapshot_dir) / f"{args.name}.requirements.txt"
-    ok, output = rollback_from_freeze(freeze_path)
+    ok, output = rollback_from_freeze(freeze_path, python_exe=args.python)
     print(output or ("Rollback succeeded." if ok else "Rollback failed."))
     return 0 if ok else 1
+
+
+def _cmd_run(args: argparse.Namespace) -> int:
+    cmd = list(args.cmd)
+    if cmd and cmd[0] == "--":
+        cmd = cmd[1:]
+    if not cmd:
+        print("Usage: gpuvet run [--auto-heal] -- <command...>", file=sys.stderr)
+        return 2
+    res = heal_and_run_command(
+        cmd,
+        target_python=args.python,
+        snapshot_dir=Path(args.snapshot_dir),
+        auto_heal=args.auto_heal,
+    )
+    if res.heal_result is not None:
+        print(f"[gpuvet pre-flight] {res.heal_result.message}", file=sys.stderr)
+    if res.stdout:
+        print(res.stdout, end="")
+    if res.stderr:
+        print(res.stderr, end="", file=sys.stderr)
+    return res.exit_code
+
+
+def _cmd_processes(args: argparse.Namespace) -> int:
+    if args.kill is not None:
+        res = terminate_gpu_process(args.kill, dry_run=not args.yes, force=args.force)
+        print(json.dumps(res.to_dict(), indent=2) if args.json else res.message)
+        return 0 if (res.terminated or res.dry_run) else 1
+
+    proc_report = inspect_gpu_processes()
+    cache_report = scan_gpu_caches() if args.caches else None
+    if args.json:
+        payload: dict[str, object] = {"processes": proc_report.to_dict()}
+        if cache_report is not None:
+            payload["caches"] = cache_report.to_dict()
+        print(json.dumps(payload, indent=2))
+        return 0
+
+    print(
+        f"VRAM: {proc_report.used_vram_mb} / {proc_report.total_vram_mb} MB "
+        f"(free: {proc_report.free_vram_mb} MB, GPU util: {proc_report.gpu_utilization_pct}%)"
+    )
+    if not proc_report.processes:
+        print("No active GPU compute processes reported.")
+    else:
+        for p in proc_report.processes:
+            flag = " [STALE]" if p.suspected_stale else ""
+            print(f"  PID {p.pid} | {p.vram_mb} MB | {p.category}{flag} | {p.name}")
+    for w in proc_report.warnings:
+        print(f"WARN: {w}")
+    if cache_report is not None:
+        print(f"\nGPU/AI Caches (total reclaimable: {cache_report.total_reclaimable_mb:.2f} MB):")
+        for d in cache_report.directories:
+            if d.exists:
+                print(f"  {d.label}: {d.size_mb:.2f} MB ({d.file_count} files) — {d.path}")
+    return 0
 
 
 def _cmd_fingerprint(args: argparse.Namespace) -> int:
@@ -225,6 +317,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_heal.add_argument("--yes", "-y", action="store_true", help="Apply fixes without prompting.")
     p_heal.add_argument("--python", default=None, help="Target Python executable or venv root.")
+    p_heal.add_argument("--history", action="store_true", help="Show past self-heal audit entries.")
+    p_heal.add_argument("--limit", type=int, default=20, help="Max audit entries to show.")
+    p_heal.add_argument("--json", action="store_true", help="Output history as JSON.")
     p_heal.add_argument(
         "--snapshot-dir",
         default=str(DEFAULT_SNAPSHOT_DIR),
@@ -236,8 +331,32 @@ def build_parser() -> argparse.ArgumentParser:
     p_rb.add_argument(
         "name", nargs="?", default="pre-heal", help="Snapshot name (default: pre-heal)."
     )
+    p_rb.add_argument("--python", default=None, help="Target Python executable or venv root.")
     p_rb.add_argument("--snapshot-dir", default=str(DEFAULT_SNAPSHOT_DIR))
     p_rb.set_defaults(func=_cmd_rollback)
+
+    p_run = sub.add_parser(
+        "run",
+        help="Run a GPU pre-flight check (with optional --auto-heal) before launching a command.",
+    )
+    p_run.add_argument("--auto-heal", action="store_true", help="Auto-heal fixable errors first.")
+    p_run.add_argument("--python", default=None, help="Target Python executable or venv root.")
+    p_run.add_argument("--snapshot-dir", default=str(DEFAULT_SNAPSHOT_DIR))
+    p_run.add_argument("cmd", nargs=argparse.REMAINDER, help="Command to execute after `--`.")
+    p_run.set_defaults(func=_cmd_run)
+
+    p_proc = sub.add_parser(
+        "processes",
+        help="Inspect zombie GPU workers, scan AI caches, and safely terminate a PID.",
+    )
+    p_proc.add_argument("--caches", action="store_true", help="Include PyTorch/Triton/HF caches.")
+    p_proc.add_argument("--kill", type=int, default=None, help="PID to preview or terminate.")
+    p_proc.add_argument(
+        "--yes", "-y", action="store_true", help="Execute termination (not dry-run)."
+    )
+    p_proc.add_argument("--force", action="store_true", help="Use SIGKILL / taskkill /F.")
+    p_proc.add_argument("--json", action="store_true", help="Output machine-readable JSON.")
+    p_proc.set_defaults(func=_cmd_processes)
 
     p_fp = sub.add_parser("fingerprint", help="Generate a shareable GPU environment fingerprint.")
     p_fp.add_argument(

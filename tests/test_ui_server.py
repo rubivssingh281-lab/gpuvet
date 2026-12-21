@@ -99,6 +99,25 @@ class TestUIServer(unittest.TestCase):
                 )
                 self.assertEqual(status, 200)
                 self.assertIn("gpuvet", str(fp["content"]))
+
+                # 6. Self-heal audit history & GPU process guard endpoints
+                status, hist = _http_json(f"{base}/api/heal/history")
+                self.assertEqual(status, 200)
+                self.assertIn("history", hist)
+
+                status, procs = _http_json(f"{base}/api/processes")
+                self.assertEqual(status, 200)
+                self.assertIn("processes", procs)
+                self.assertIn("caches", procs)
+
+                status, kill_preview = _http_json(
+                    f"{base}/api/processes/kill",
+                    method="POST",
+                    body={"pid": 99999, "dry_run": True},
+                )
+                self.assertEqual(status, 200)
+                self.assertTrue(kill_preview["dry_run"])
+                self.assertFalse(kill_preview["terminated"])
             finally:
                 server.shutdown()
                 server.server_close()

@@ -19,13 +19,22 @@ from gpuvet.badge import build_badge_payload
 from gpuvet.bench import run_benchmark
 from gpuvet.bench_suite import BenchProfile, run_hardware_suite
 from gpuvet.budget import BudgetConfigError, load_budget_config
-from gpuvet.doctor.healer import execute_self_heal, rollback_from_freeze
+from gpuvet.doctor.healer import (
+    execute_self_heal,
+    load_heal_history,
+    rollback_from_freeze,
+)
 from gpuvet.fingerprint import collect_fingerprint, render_html, render_json, render_markdown
 from gpuvet.models import DiagnosticFinding
 from gpuvet.monitor import (
     check_multi_gpu_consistency,
     probe_vram_contention,
     sample_thermal_headroom,
+)
+from gpuvet.process_guard import (
+    inspect_gpu_processes,
+    scan_gpu_caches,
+    terminate_gpu_process,
 )
 from gpuvet.snapshot import (
     DEFAULT_SNAPSHOT_DIR,
@@ -220,6 +229,17 @@ class _GPUVetRequestHandler(BaseHTTPRequestHandler):
             self._send_json({"snapshots": list_snapshots(self.server.snapshot_dir)})
             return
 
+        if path == "/api/heal/history":
+            hist_path = self.server.snapshot_dir.parent / "heal_history.jsonl"
+            self._send_json({"history": load_heal_history(hist_path, limit=20)})
+            return
+
+        if path == "/api/processes":
+            proc_rep = inspect_gpu_processes(runner=self.server.runner)
+            cache_rep = scan_gpu_caches()
+            self._send_json({"processes": proc_rep.to_dict(), "caches": cache_rep.to_dict()})
+            return
+
         self._send_json({"error": f"Unknown endpoint: {path}"}, HTTPStatus.NOT_FOUND)
 
     def do_POST(self) -> None:
@@ -249,6 +269,7 @@ class _GPUVetRequestHandler(BaseHTTPRequestHandler):
                     snapshot_dir=self.server.snapshot_dir,
                     dry_run=dry_run,
                     runner=self.server.runner,
+                    target_python=target_py,
                     save_snapshot_fn=lambda n: save_snapshot(
                         fp, name=n, snapshot_dir=self.server.snapshot_dir
                     ),
@@ -259,8 +280,25 @@ class _GPUVetRequestHandler(BaseHTTPRequestHandler):
             if path == "/api/rollback":
                 name = str(payload.get("name") or "pre-heal")
                 freeze = self.server.snapshot_dir / f"{name}.requirements.txt"
-                ok, out = rollback_from_freeze(freeze, runner=self.server.runner)
+                ok, out = rollback_from_freeze(
+                    freeze,
+                    runner=self.server.runner,
+                    python_exe=target_py,
+                )
                 self._send_json({"ok": ok, "output": out})
+                return
+
+            if path == "/api/processes/kill":
+                pid = int(payload.get("pid") or 0)
+                dry_run = bool(payload.get("dry_run", True))
+                force = bool(payload.get("force", False))
+                term = terminate_gpu_process(
+                    pid,
+                    dry_run=dry_run,
+                    force=force,
+                    runner=self.server.runner,
+                )
+                self._send_json(term.to_dict())
                 return
 
             if path == "/api/snapshots/save":

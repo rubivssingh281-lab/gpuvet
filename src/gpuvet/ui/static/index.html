@@ -343,6 +343,17 @@
         <h2>Diagnostic Findings</h2>
         <div id="maint-findings"><p class="metric-sub">No scan run yet.</p></div>
       </div>
+
+      <div class="card">
+        <h2>GPU Processes &amp; VRAM Reclaim (Manual Control)</h2>
+        <div class="btn-row">
+          <button class="btn btn-primary" onclick="loadProcesses()">Inspect GPU Processes &amp; Caches</button>
+          <button class="btn" onclick="loadHealHistory()">Refresh Self-Heal Audit Log</button>
+        </div>
+        <div class="status-line" id="proc-status">Click Inspect to detect suspected zombie Python GPU workers and reclaimable AI caches.</div>
+        <div id="proc-list" style="margin-top:10px;"></div>
+        <div id="heal-history-list" style="margin-top:12px;"></div>
+      </div>
     </section>
 
     <!-- TAB 3: SNAPSHOTS & DIFF -->
@@ -578,6 +589,69 @@
     } catch (err) {
       $("maint-status").textContent = "Rollback error: " + err.message;
     }
+  }
+
+  async function loadHealHistory() {
+    try {
+      const data = await api("/api/heal/history");
+      const items = data.history || [];
+      if (!items.length) {
+        $("heal-history-list").innerHTML = '<p class="metric-sub">No self-heal audit entries recorded yet.</p>';
+        return;
+      }
+      $("heal-history-list").innerHTML =
+        '<h3>Self-Heal Audit Log</h3>' +
+        items.slice(0, 8).map((h) => {
+          const st = h.healed ? "HEALED" : (h.rolled_back ? "ROLLED BACK" : "FAILED");
+          return `<div class="finding"><strong>${st}</strong> <span class="metric-sub">${h.timestamp_utc || ""} · ${h.backend || ""}</span><div>${h.message || ""}</div></div>`;
+        }).join("");
+    } catch (err) {
+      $("proc-status").textContent = "Audit log error: " + err.message;
+    }
+  }
+
+  async function loadProcesses() {
+    $("proc-status").textContent = "Inspecting active GPU compute processes and AI caches...";
+    try {
+      const data = await api("/api/processes");
+      const p = data.processes || {};
+      const c = data.caches || {};
+      $("proc-status").textContent =
+        `VRAM: ${p.used_vram_mb || 0} / ${p.total_vram_mb || 0} MB (free ${p.free_vram_mb || 0} MB) · ` +
+        `Suspected stale workers: ${p.stale_count || 0} · Reclaimable cache: ${c.total_reclaimable_mb || 0} MB`;
+      const procs = p.processes || [];
+      let out = "";
+      if (!procs.length) {
+        out += '<p class="metric-sub">No active GPU compute processes reported.</p>';
+      } else {
+        out += procs.map((proc) => {
+          const badge = proc.suspected_stale ? " [SUSPECTED ZOMBIE]" : "";
+          const killBtn = proc.safe_to_terminate
+            ? ` <button class="btn btn-warn" onclick="killPid(${proc.pid})">Terminate PID ${proc.pid}</button>`
+            : "";
+          return `<div class="finding"><strong>PID ${proc.pid} (${proc.vram_mb} MB)${badge}</strong> — ${proc.name} <span class="metric-sub">(${proc.category})</span><div>${proc.reason}${killBtn}</div></div>`;
+        }).join("");
+      }
+      const dirs = (c.directories || []).filter((d) => d.exists);
+      if (dirs.length) {
+        out += "<h3>AI / GPU Cache Footprint</h3>" + dirs.map((d) =>
+          `<div class="finding"><strong>${d.label}</strong>: ${d.size_mb} MB (${d.file_count} files) <span class="metric-sub">${d.path}</span></div>`
+        ).join("");
+      }
+      $("proc-list").innerHTML = out;
+    } catch (err) {
+      $("proc-status").textContent = "Process inspect error: " + err.message;
+    }
+  }
+
+  async function killPid(pid) {
+    const preview = await api("/api/processes/kill", "POST", { pid, dry_run: true, force: true });
+    if (!confirm(preview.message + "
+
+Proceed with terminating PID " + pid + "?")) return;
+    const res = await api("/api/processes/kill", "POST", { pid, dry_run: false, force: true });
+    $("proc-status").textContent = res.message;
+    await loadProcesses();
   }
 
   async function saveSnap() {
