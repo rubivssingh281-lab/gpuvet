@@ -1,5 +1,13 @@
 """gpuvet: Local GPU environment doctor, snapshot/diff debugger, self-healer, and pytest guard."""
 
-__version__ = "0.3.0"
+from gpuvet.runtime_heal import RecoveryEvent, RuntimeHealReport, run_with_self_heal, self_heal
 
-__all__ = ["__version__"]
+__version__ = "0.4.0"
+
+__all__ = [
+    "RecoveryEvent",
+    "RuntimeHealReport",
+    "__version__",
+    "run_with_self_heal",
+    "self_heal",
+]

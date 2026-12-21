@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.4.0 — 2026-12-21
+
+- **Runtime OOM Self-Healing (`@gpuvet.self_heal`):** 3-tier PyTorch/ROCm OOM recovery ladder (cache clear + `expandable_segments:True` → safe model/diffusers knobs like gradient checkpointing & VAE tiling → batch-size halving with proportional `grad_accum_steps` doubling).
+- **Pre-Flight Wrapper & Audit Log (`gpuvet run`, `gpuvet heal --history`):** Target-env `--python` pip/uv resolution, persistent JSONL self-heal audit trail (`.gpuvet/heal_history.jsonl`), and `gpuvet run --auto-heal -- <cmd>` pre-flight execution.
+- **GPU Process Guard & Cache Planner (`gpuvet processes`):** Detects suspected zombie Python/AI VRAM workers while GPU utilization is idle, protects OS display and desktop apps, scans PyTorch/Triton/CUDA/HuggingFace cache footprints, and provides safe manual dry-run/confirmed PID termination.
+- **Desktop UI Self-Heal Controls:** Added `/api/heal/history`, `/api/processes`, and `/api/processes/kill` plus manual controls in the 1-Click Maintenance tab.
+
 ## v0.3.0 — 2026-12-19
 
 - **Desktop Utility Interface (`gpuvet ui`):** Zero-dependency local HTTP server (`127.0.0.1:8765`) and Glary Utilities-inspired single-page interface with 5 tabs (`Overview`, `1-Click Maintenance` with manual module checkboxes, `Snapshots & Diff`, `Bench & Monitor`, and `Fingerprint & Badge`).

@@ -12,7 +12,8 @@
 - **Native DLL & `.so` Dependency Walker (`gpuvet doctor`):** Parses Windows PE import tables (`cudart`, `cublas`, `cudnn`, MSVC runtime) and Linux `ldd` trees without importing a broken `torch`, pinpointing `WinError 126/127`, `PATH` shadowing, Blackwell `sm_120` `cu128` requirements, mixed `cu12x` wheels, and offline NVIDIA driver EOL windows.
 - **External Venv Support (`--python`):** Inspect `C:\ai-env` or any target venv from `uvx`/`uv run` without duplicating PyTorch.
 - **Known-Good Snapshot & Diff (`gpuvet snapshot save|diff`):** Save a working GPU/env state; when something breaks next week, diff in one command to see the exact driver, cuDNN, or wheel that drifted.
-- **Transactional Self-Heal (`gpuvet heal` / `rollback`):** Snapshots packages, runs the exact `uv pip`/`pip` fix, verifies with a live `2×2` GPU matmul, and **auto-rolls back** on failure (stops cleanly at the kernel-driver/reboot boundary).
+- **Transactional & Runtime Self-Heal (`gpuvet heal` / `run` / `@gpuvet.self_heal`):** Snapshots packages, runs target-env `uv pip`/`pip` fixes with a persistent `.gpuvet/heal_history.jsonl` audit log, verifies with a live `2×2` GPU matmul, auto-rolls back on failure, and offers a 3-tier Python OOM recovery decorator (`@gpuvet.self_heal`).
+- **GPU Process Guard & Cache Planner (`gpuvet processes`):** Identifies suspected zombie Python GPU workers holding idle VRAM, protects OS/desktop apps, scans PyTorch/Triton/HF cache size, and supports safe manual PID termination.
 - **Shareable Fingerprint & CI Badge (`gpuvet fingerprint`):** Export JSON/Markdown/HTML cards for GitHub issues or emit a shields.io `gpu-health` badge JSON (`--badge-out`).
 - **FLOPS/Watt Efficiency Score (`gpuvet bench`):** Fast FP16/BF16 GEMM micro-benchmark comparing achieved TFLOPS against rated spec and live wattage.
 - **GPU Monitor (`gpuvet monitor`):** Multi-GPU consistency & DDP non-determinism checks, live-slope ($dT/dt$) thermal headroom prediction, and per-PID VRAM contention analysis.
@@ -38,8 +39,14 @@ gpuvet fingerprint --badge-out badges/gpu-health.json
 gpuvet snapshot save known-good
 gpuvet snapshot diff known-good
 
-# Transactionally self-heal broken wheels (with live GPU verify + auto-rollback)
-gpuvet heal
+# Transactionally self-heal broken wheels, view audit log, or wrap a command
+gpuvet heal --python C:\ai-env
+gpuvet heal --history
+gpuvet run --python C:\ai-env --auto-heal -- pytest -q
+
+# Inspect zombie GPU workers & reclaimable AI caches (dry-run kill preview by default)
+gpuvet processes --caches
+gpuvet processes --kill 4210
 
 # Run quick FLOPS/Watt or full Heavy AI/ML & Heavy Gaming hardware suites
 gpuvet bench --dtype fp16
@@ -83,7 +90,7 @@ def test_model_step():
 ```yaml
 repos:
   - repo: https://github.com/rubivssingh281-lab/gpuvet
-    rev: v0.3.0
+    rev: v0.4.0
     hooks:
       - id: gpuvet-env-check
 ```
