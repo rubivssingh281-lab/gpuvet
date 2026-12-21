@@ -331,7 +331,7 @@ def terminate_gpu_process(
 
     # Native POSIX kill when no custom runner is injected
     try:
-        sig = signal.SIGKILL if force else signal.SIGTERM
+        sig = getattr(signal, "SIGKILL", signal.SIGTERM) if force else signal.SIGTERM
         os.kill(pid, sig)
         return TerminateResult(
             pid=pid,
