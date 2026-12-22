@@ -1,0 +1,193 @@
+"""Isolated PATH / LD_LIBRARY_PATH sanitizer and launcher wrapper generator.
+
+Resolves GPUVET007 DLL/shared-library shadowing without mutating the user's global OS PATH.
+"""
+
+from __future__ import annotations
+
+import os
+import platform
+from collections.abc import Mapping
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+from typing import Any
+
+from gpuvet.doctor.healer import resolve_target_python
+
+_CUDA_PATH_MARKERS = (
+    "nvidia gpu computing toolkit",
+    "cuda",
+    "cudnn",
+    "tensorrt",
+    "nccl",
+)
+
+
+@dataclass(slots=True)
+class SanitizedEnvPlan:
+    platform_name: str
+    env_var_name: str
+    target_python: str
+    prepended_dirs: list[str] = field(default_factory=list)
+    removed_dirs: list[str] = field(default_factory=list)
+    extra_vars: dict[str, str] = field(default_factory=dict)
+    sanitized_path_value: str = ""
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+    def build_env(self, base_env: Mapping[str, str] | None = None) -> dict[str, str]:
+        env = dict(base_env if base_env is not None else os.environ)
+        if self.sanitized_path_value:
+            env[self.env_var_name] = self.sanitized_path_value
+        env.update(self.extra_vars)
+        return env
+
+
+def _discover_venv_gpu_lib_dirs(python_exe: str) -> list[str]:
+    """Locate torch/lib and nvidia/*/lib directories inside the target Python environment."""
+    p = Path(python_exe).expanduser()
+    # Derive environment root from <root>/Scripts/python.exe or <root>/bin/python
+    root = p.parent.parent if p.parent.name.lower() in {"scripts", "bin"} else p.parent
+    candidates = [
+        root / "Lib" / "site-packages",
+        *[sp for sp in (root / "lib").glob("python*/site-packages") if (root / "lib").is_dir()],
+    ]
+    lib_dirs: list[str] = []
+    for sp in candidates:
+        if not sp.is_dir():
+            continue
+        torch_lib = sp / "torch" / "lib"
+        if torch_lib.is_dir():
+            lib_dirs.append(str(torch_lib))
+        nvidia_dir = sp / "nvidia"
+        if nvidia_dir.is_dir():
+            for sub in sorted(nvidia_dir.iterdir()):
+                for leaf in ("bin", "lib"):
+                    cand = sub / leaf
+                    if cand.is_dir():
+                        lib_dirs.append(str(cand))
+    return lib_dirs
+
+
+def _looks_like_conflicting_gpu_dir(entry: str, *, venv_root: str) -> bool:
+    low = entry.strip().lower().replace("\\", "/")
+    if not low:
+        return False
+    venv_norm = venv_root.lower().replace("\\", "/")
+    if venv_norm and low.startswith(venv_norm):
+        return False
+    return any(marker in low for marker in _CUDA_PATH_MARKERS)
+
+
+def build_sanitized_env(
+    target_python: str | None = None,
+    *,
+    base_env: Mapping[str, str] | None = None,
+    platform_name: str | None = None,
+    extra_lib_dirs: list[str] | None = None,
+) -> SanitizedEnvPlan:
+    """Build a sanitized PATH / LD_LIBRARY_PATH plan that avoids CUDA/cuDNN shadowing."""
+    sys_name = (platform_name or platform.system()).lower()
+    is_win = sys_name.startswith("win")
+    env_var = "PATH" if is_win else "LD_LIBRARY_PATH"
+    sep = ";" if is_win else ":"
+
+    py = resolve_target_python(target_python)
+    py_path = Path(py)
+    venv_root = (
+        str(py_path.parent.parent)
+        if py_path.parent.name.lower() in {"scripts", "bin"}
+        else str(py_path.parent)
+    )
+
+    prepended = (
+        list(extra_lib_dirs) if extra_lib_dirs is not None else _discover_venv_gpu_lib_dirs(py)
+    )
+
+    env = base_env if base_env is not None else os.environ
+    raw_val = env.get(env_var, "") or env.get("Path", "") if is_win else env.get(env_var, "")
+    existing_entries = [e for e in raw_val.split(sep) if e.strip()]
+
+    kept: list[str] = []
+    removed: list[str] = []
+    prep_lower = {p.lower() for p in prepended}
+    for entry in existing_entries:
+        if entry.lower() in prep_lower:
+            continue
+        if _looks_like_conflicting_gpu_dir(entry, venv_root=venv_root):
+            removed.append(entry)
+        else:
+            kept.append(entry)
+
+    final_entries = [*prepended, *kept]
+    extra_vars = {
+        "PYTORCH_CUDA_ALLOC_CONF": "expandable_segments:True",
+        "CUDA_DEVICE_ORDER": "PCI_BUS_ID",
+    }
+
+    return SanitizedEnvPlan(
+        platform_name="windows" if is_win else sys_name,
+        env_var_name=env_var,
+        target_python=py,
+        prepended_dirs=prepended,
+        removed_dirs=removed,
+        extra_vars=extra_vars,
+        sanitized_path_value=sep.join(final_entries),
+    )
+
+
+def render_launcher_script(
+    plan: SanitizedEnvPlan,
+    *,
+    shell: str = "powershell",
+) -> str:
+    """Render an isolated launcher script applying the sanitized GPU env without global edits."""
+    sh = shell.lower()
+    if sh == "powershell":
+        lines = [
+            "# Auto-generated by gpuvet sanitize (isolated GPU environment launcher)",
+            f'$env:{plan.env_var_name} = "{plan.sanitized_path_value}"',
+        ]
+        for k, v in plan.extra_vars.items():
+            lines.append(f'$env:{k} = "{v}"')
+        lines.append(
+            'if ($args.Count -eq 0) { Write-Host "Sanitized GPU env active." } '
+            "else { & $args[0] $args[1..($args.Count-1)] }"
+        )
+        return "\n".join(lines) + "\n"
+
+    if sh == "cmd":
+        lines = [
+            "@echo off",
+            "REM Auto-generated by gpuvet sanitize (isolated GPU environment launcher)",
+            f'set "{plan.env_var_name}={plan.sanitized_path_value}"',
+        ]
+        for k, v in plan.extra_vars.items():
+            lines.append(f'set "{k}={v}"')
+        lines.append("%*")
+        return "\n".join(lines) + "\n"
+
+    # bash / sh
+    lines = [
+        "#!/usr/bin/env bash",
+        "# Auto-generated by gpuvet sanitize (isolated GPU environment launcher)",
+        "set -euo pipefail",
+        f'export {plan.env_var_name}="{plan.sanitized_path_value}"',
+    ]
+    for k, v in plan.extra_vars.items():
+        lines.append(f'export {k}="{v}"')
+    lines.append('exec "$@"')
+    return "\n".join(lines) + "\n"
+
+
+def write_launcher_script(
+    plan: SanitizedEnvPlan,
+    output_path: Path,
+    *,
+    shell: str = "powershell",
+) -> Path:
+    """Write the rendered launcher script to disk."""
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    output_path.write_text(render_launcher_script(plan, shell=shell), encoding="utf-8")
+    return output_path
