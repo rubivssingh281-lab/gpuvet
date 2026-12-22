@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.5.0 — 2026-12-22
+
+- **Isolated PATH / LD_LIBRARY_PATH Sanitizer (`gpuvet sanitize`):** Strips conflicting system CUDA/cuDNN entries, prepends the target venv's `torch/lib` and NVIDIA wheel libraries, sets `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True`, and generates isolated PowerShell (`.ps1`), CMD (`.bat`), or Bash (`.sh`) launcher wrappers without touching global OS PATH.
+- **VRAM & Model-Fit Calculator (`gpuvet estimate`):** Offline VRAM estimator for LLMs (Llama 3.1, Qwen 2.5, Mistral, DeepSeek-R1, Gemma 2) and diffusion models (SDXL, FLUX.1-dev) across `fp32`/`fp16`/`bf16`/`fp8`/`int8`/`int4` and `inference`/`qlora`/`lora`/`full-ft`, computing KV cache, headroom, max safe batch size, and OOM remediation tips.
+- **Enterprise CI Exporters (`gpuvet doctor --sarif` / `--junit`):** Emits valid SARIF 2.1.0 JSON for GitHub Code Scanning and JUnit XML for CI dashboards.
+- **Benchmark History & Regression Detector (`gpuvet bench --save-history` / `--history`):** Persists benchmark runs in `.gpuvet/bench_history.jsonl` and automatically flags TFLOPS, 1% low FPS, and thermal regressions.
+- **Desktop UI & CI Hardening:** Added `/api/sanitize`, `/api/estimate`, and `/api/bench/history` plus cross-platform `mypy` checks in GitHub Actions CI.
+
 ## v0.4.0 — 2026-12-21
 
 - **Runtime OOM Self-Healing (`@gpuvet.self_heal`):** 3-tier PyTorch/ROCm OOM recovery ladder (cache clear + `expandable_segments:True` → safe model/diffusers knobs like gradient checkpointing & VAE tiling → batch-size halving with proportional `grad_accum_steps` doubling).

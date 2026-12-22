@@ -14,6 +14,9 @@
 - **Known-Good Snapshot & Diff (`gpuvet snapshot save|diff`):** Save a working GPU/env state; when something breaks next week, diff in one command to see the exact driver, cuDNN, or wheel that drifted.
 - **Transactional & Runtime Self-Heal (`gpuvet heal` / `run` / `@gpuvet.self_heal`):** Snapshots packages, runs target-env `uv pip`/`pip` fixes with a persistent `.gpuvet/heal_history.jsonl` audit log, verifies with a live `2×2` GPU matmul, auto-rolls back on failure, and offers a 3-tier Python OOM recovery decorator (`@gpuvet.self_heal`).
 - **GPU Process Guard & Cache Planner (`gpuvet processes`):** Identifies suspected zombie Python GPU workers holding idle VRAM, protects OS/desktop apps, scans PyTorch/Triton/HF cache size, and supports safe manual PID termination.
+- **Isolated PATH Sanitizer (`gpuvet sanitize`):** Eliminates `GPUVET007` DLL shadowing by generating per-project PowerShell/CMD/Bash launcher scripts with clean `PATH`/`LD_LIBRARY_PATH`.
+- **VRAM & Model-Fit Planner (`gpuvet estimate`):** Offline calculator for LLM/diffusion weights, KV cache, LoRA/QLoRA training memory, and max safe batch size.
+- **CI Exporters & Regression Tracking (`--sarif`, `--junit`, `bench --history`):** Native SARIF 2.1.0 (GitHub Code Scanning), JUnit XML, and persistent JSONL benchmark regression detection.
 - **Shareable Fingerprint & CI Badge (`gpuvet fingerprint`):** Export JSON/Markdown/HTML cards for GitHub issues or emit a shields.io `gpu-health` badge JSON (`--badge-out`).
 - **FLOPS/Watt Efficiency Score (`gpuvet bench`):** Fast FP16/BF16 GEMM micro-benchmark comparing achieved TFLOPS against rated spec and live wattage.
 - **GPU Monitor (`gpuvet monitor`):** Multi-GPU consistency & DDP non-determinism checks, live-slope ($dT/dt$) thermal headroom prediction, and per-PID VRAM contention analysis.
@@ -47,6 +50,16 @@ gpuvet run --python C:\ai-env --auto-heal -- pytest -q
 # Inspect zombie GPU workers & reclaimable AI caches (dry-run kill preview by default)
 gpuvet processes --caches
 gpuvet processes --kill 4210
+
+# Generate an isolated launcher wrapper to bypass shadowed CUDA DLLs
+gpuvet sanitize --python C:\ai-env --emit-script gpuvet-launch.ps1
+
+# Check if a model fits in your GPU VRAM before downloading/running
+gpuvet estimate --model llama-3.1-8b --quant int4 --vram-gb 8
+
+# Export SARIF 2.1.0 / JUnit XML for CI and track benchmark regressions
+gpuvet doctor --sarif gpuvet.sarif --junit gpuvet.xml
+gpuvet bench --profile both --save-history && gpuvet bench --history
 
 # Run quick FLOPS/Watt or full Heavy AI/ML & Heavy Gaming hardware suites
 gpuvet bench --dtype fp16
@@ -90,7 +103,7 @@ def test_model_step():
 ```yaml
 repos:
   - repo: https://github.com/rubivssingh281-lab/gpuvet
-    rev: v0.4.0
+    rev: v0.5.0
     hooks:
       - id: gpuvet-env-check
 ```

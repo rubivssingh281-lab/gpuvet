@@ -23,7 +23,10 @@ jobs:
         run: uv sync --extra dev
       - name: Lint (ruff)
         run: uv run ruff check src tests
-      - name: Type check (mypy)
-        run: uv run mypy src
+      - name: Type check (mypy cross-platform)
+        run: |
+          uv run mypy src
+          uv run mypy --platform win32 src
+          uv run mypy --platform linux src
       - name: Run test suite
         run: uv run pytest -v
