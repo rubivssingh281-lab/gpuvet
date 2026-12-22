@@ -17,6 +17,7 @@ from gpuvet.backends import detect_hardware
 from gpuvet.backends.base import CommandRunner, default_command_runner
 from gpuvet.badge import build_badge_payload
 from gpuvet.bench import run_benchmark
+from gpuvet.bench_history import compare_bench_runs, load_bench_history, record_bench_run
 from gpuvet.bench_suite import BenchProfile, run_hardware_suite
 from gpuvet.budget import BudgetConfigError, load_budget_config
 from gpuvet.doctor.healer import (
@@ -24,6 +25,7 @@ from gpuvet.doctor.healer import (
     load_heal_history,
     rollback_from_freeze,
 )
+from gpuvet.env_sanitizer import build_sanitized_env, render_launcher_script
 from gpuvet.fingerprint import collect_fingerprint, render_html, render_json, render_markdown
 from gpuvet.models import DiagnosticFinding
 from gpuvet.monitor import (
@@ -43,6 +45,7 @@ from gpuvet.snapshot import (
     load_snapshot,
     save_snapshot,
 )
+from gpuvet.vram_estimator import MODEL_CATALOG, estimate_vram
 
 
 def _load_index_html() -> bytes:
@@ -240,6 +243,13 @@ class _GPUVetRequestHandler(BaseHTTPRequestHandler):
             self._send_json({"processes": proc_rep.to_dict(), "caches": cache_rep.to_dict()})
             return
 
+        if path == "/api/bench/history":
+            b_hist = self.server.snapshot_dir.parent / "bench_history.jsonl"
+            items = load_bench_history(b_hist, limit=20)
+            reg = compare_bench_runs(items[1], items[0]).to_dict() if len(items) >= 2 else None
+            self._send_json({"history": items, "regression": reg})
+            return
+
         self._send_json({"error": f"Unknown endpoint: {path}"}, HTTPStatus.NOT_FOUND)
 
     def do_POST(self) -> None:
@@ -349,7 +359,14 @@ class _GPUVetRequestHandler(BaseHTTPRequestHandler):
                     python_exe=_resolve_python_exe(target_py),
                     runner=self.server.runner,
                 )
-                self._send_json({"suite": suite.to_dict(), "report": suite.format_report()})
+                suite_dict = suite.to_dict()
+                if bool(payload.get("save_history", True)):
+                    record_bench_run(
+                        suite_dict,
+                        profile=prof,
+                        history_path=self.server.snapshot_dir.parent / "bench_history.jsonl",
+                    )
+                self._send_json({"suite": suite_dict, "report": suite.format_report()})
                 return
 
             if path == "/api/bench":
@@ -403,6 +420,41 @@ class _GPUVetRequestHandler(BaseHTTPRequestHandler):
                     content = render_markdown(fp)
                 self._send_json(
                     {"format": fmt, "content": content, "badge": build_badge_payload(fp)}
+                )
+                return
+
+            if path == "/api/sanitize":
+                shell = str(payload.get("shell") or "powershell")
+                plan = build_sanitized_env(target_python=target_py)
+                self._send_json(
+                    {
+                        "plan": plan.to_dict(),
+                        "script": render_launcher_script(plan, shell=shell),
+                    }
+                )
+                return
+
+            if path == "/api/estimate":
+                est = estimate_vram(
+                    model=payload.get("model") or None,
+                    params_b=(
+                        float(payload["params_b"])
+                        if payload.get("params_b") not in (None, "")
+                        else None
+                    ),
+                    quant=str(payload.get("quant") or "int4"),
+                    mode=str(payload.get("mode") or "inference"),
+                    vram_gb=float(payload.get("vram_gb") or 8.0),
+                    batch_size=int(payload.get("batch_size") or 1),
+                    seq_len=int(payload.get("seq_len") or 4096),
+                    gradient_checkpointing=bool(payload.get("grad_checkpoint", False)),
+                )
+                self._send_json(
+                    {
+                        "estimate": est.to_dict(),
+                        "text": est.format_text(),
+                        "catalog": sorted(MODEL_CATALOG),
+                    }
                 )
                 return
 

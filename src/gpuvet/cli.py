@@ -11,6 +11,12 @@ from gpuvet import __version__
 from gpuvet.backends import detect_hardware
 from gpuvet.badge import write_badge_json
 from gpuvet.bench import run_benchmark
+from gpuvet.bench_history import (
+    DEFAULT_BENCH_HISTORY_PATH,
+    compare_bench_runs,
+    load_bench_history,
+    record_bench_run,
+)
 from gpuvet.bench_suite import run_hardware_suite
 from gpuvet.doctor.healer import (
     execute_self_heal,
@@ -18,6 +24,12 @@ from gpuvet.doctor.healer import (
     load_heal_history,
     rollback_from_freeze,
 )
+from gpuvet.env_sanitizer import (
+    build_sanitized_env,
+    render_launcher_script,
+    write_launcher_script,
+)
+from gpuvet.exporters import write_junit_xml, write_sarif
 from gpuvet.fingerprint import collect_fingerprint, render_html, render_json, render_markdown
 from gpuvet.monitor import (
     check_multi_gpu_consistency,
@@ -38,10 +50,17 @@ from gpuvet.snapshot import (
     save_snapshot,
 )
 from gpuvet.ui.server import launch_ui
+from gpuvet.vram_estimator import MODEL_CATALOG, estimate_vram
 
 
 def _cmd_doctor(args: argparse.Namespace) -> int:
     fp = collect_fingerprint(check_nvcc=args.check_nvcc, target_python=args.python)
+    if args.sarif:
+        out_s = write_sarif(fp, Path(args.sarif))
+        print(f"Wrote SARIF 2.1.0 report to {out_s}", file=sys.stderr)
+    if args.junit:
+        out_j = write_junit_xml(fp, Path(args.junit))
+        print(f"Wrote JUnit XML report to {out_j}", file=sys.stderr)
     if args.json:
         print(render_json(fp))
     else:
@@ -228,6 +247,28 @@ def _cmd_precommit(args: argparse.Namespace) -> int:
 
 
 def _cmd_bench(args: argparse.Namespace) -> int:
+    hist_path = Path(args.history_file)
+    if args.history:
+        history = load_bench_history(hist_path, limit=15)
+        if args.json:
+            out: dict[str, object] = {"history": history}
+            if len(history) >= 2:
+                out["regression"] = compare_bench_runs(history[1], history[0]).to_dict()
+            print(json.dumps(out, indent=2))
+            return 0
+        if not history:
+            print("No benchmark history recorded yet. Run `gpuvet bench --save-history`.")
+            return 0
+        for item in history:
+            print(
+                f"[{item.get('timestamp_utc', '')}] {item.get('profile', '')} "
+                f"({item.get('device_name', '')}) -> {item.get('metrics', {})}"
+            )
+        if len(history) >= 2:
+            print("")
+            print(compare_bench_runs(history[1], history[0]).format_text())
+        return 0
+
     try:
         if args.profile in {"ai", "gaming", "both"}:
             suite = run_hardware_suite(
@@ -235,7 +276,10 @@ def _cmd_bench(args: argparse.Namespace) -> int:
                 duration_sec=args.seconds,
                 python_exe=args.python,
             )
-            print(json.dumps(suite.to_dict(), indent=2) if args.json else suite.format_report())
+            payload = suite.to_dict()
+            if args.save_history:
+                record_bench_run(payload, profile=args.profile, history_path=hist_path)
+            print(json.dumps(payload, indent=2) if args.json else suite.format_report())
             return 0
         res = run_benchmark(
             matrix_size=args.size,
@@ -247,11 +291,58 @@ def _cmd_bench(args: argparse.Namespace) -> int:
     except RuntimeError as exc:
         print(str(exc), file=sys.stderr)
         return 1
+    payload = res.to_dict()
+    if args.save_history:
+        record_bench_run(payload, profile="quick", history_path=hist_path)
     if args.json:
-        print(json.dumps(res.to_dict(), indent=2))
+        print(json.dumps(payload, indent=2))
     else:
         print(res.format_card())
     return 0
+
+
+def _cmd_sanitize(args: argparse.Namespace) -> int:
+    plan = build_sanitized_env(target_python=args.python)
+    if args.emit_script:
+        out = write_launcher_script(plan, Path(args.emit_script), shell=args.shell)
+        print(f"Wrote isolated GPU launcher script to {out}")
+        return 0
+    if args.json:
+        print(
+            json.dumps(
+                {
+                    "plan": plan.to_dict(),
+                    "script": render_launcher_script(plan, shell=args.shell),
+                },
+                indent=2,
+            )
+        )
+        return 0
+    print(f"Sanitized {plan.env_var_name} for {plan.target_python}")
+    print(f"  Prepended venv GPU lib dirs ({len(plan.prepended_dirs)}): {plan.prepended_dirs}")
+    print(f"  Removed conflicting CUDA dirs ({len(plan.removed_dirs)}): {plan.removed_dirs}")
+    print("\nLauncher preview:\n")
+    print(render_launcher_script(plan, shell=args.shell))
+    return 0
+
+
+def _cmd_estimate(args: argparse.Namespace) -> int:
+    try:
+        est = estimate_vram(
+            model=args.model,
+            params_b=args.params_b,
+            quant=args.quant,
+            mode=args.mode,
+            vram_gb=args.vram_gb,
+            batch_size=args.batch_size,
+            seq_len=args.seq_len,
+            gradient_checkpointing=args.grad_checkpoint,
+        )
+    except ValueError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    print(json.dumps(est.to_dict(), indent=2) if args.json else est.format_text())
+    return 1 if est.fit_status == "oom" else 0
 
 
 def _cmd_monitor(args: argparse.Namespace) -> int:
@@ -309,6 +400,8 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Also warn if system nvcc differs from torch.version.cuda (for compiling extensions).",
     )
+    p_doc.add_argument("--sarif", default=None, help="Write SARIF 2.1.0 report to this path.")
+    p_doc.add_argument("--junit", default=None, help="Write JUnit XML report to this path.")
     p_doc.set_defaults(func=_cmd_doctor)
 
     p_heal = sub.add_parser(
@@ -415,8 +508,48 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_bench.add_argument("--dtype", choices=("fp16", "bf16"), default="fp16")
     p_bench.add_argument("--python", default=None, help="Target Python executable with torch.")
+    p_bench.add_argument("--save-history", action="store_true", help="Record run to bench history.")
+    p_bench.add_argument("--history", action="store_true", help="Show past runs & regression diff.")
+    p_bench.add_argument("--history-file", default=str(DEFAULT_BENCH_HISTORY_PATH))
     p_bench.add_argument("--json", action="store_true", help="Output machine-readable JSON.")
     p_bench.set_defaults(func=_cmd_bench)
+
+    p_san = sub.add_parser(
+        "sanitize",
+        help="Build an isolated PATH/LD_LIBRARY_PATH launcher to bypass shadowed CUDA DLLs.",
+    )
+    p_san.add_argument("--python", default=None, help="Target Python executable or venv root.")
+    p_san.add_argument("--shell", choices=("powershell", "cmd", "bash"), default="powershell")
+    p_san.add_argument("--emit-script", default=None, help="Write launcher script to this file.")
+    p_san.add_argument("--json", action="store_true")
+    p_san.set_defaults(func=_cmd_sanitize)
+
+    p_est = sub.add_parser(
+        "estimate",
+        help="Estimate VRAM fit, KV cache, and safe batch size for LLMs & diffusion models.",
+    )
+    p_est.add_argument(
+        "--model",
+        default=None,
+        help=f"Named model ({', '.join(sorted(MODEL_CATALOG))}).",
+    )
+    p_est.add_argument("--params-b", type=float, default=None, help="Custom parameter count (B).")
+    p_est.add_argument(
+        "--quant",
+        choices=("fp32", "fp16", "bf16", "fp8", "int8", "int4"),
+        default="int4",
+    )
+    p_est.add_argument(
+        "--mode",
+        choices=("inference", "qlora", "lora", "full-ft"),
+        default="inference",
+    )
+    p_est.add_argument("--vram-gb", type=float, default=8.0, help="Target GPU VRAM in GB.")
+    p_est.add_argument("--batch-size", type=int, default=1)
+    p_est.add_argument("--seq-len", type=int, default=4096)
+    p_est.add_argument("--grad-checkpoint", action="store_true")
+    p_est.add_argument("--json", action="store_true")
+    p_est.set_defaults(func=_cmd_estimate)
 
     p_mon = sub.add_parser(
         "monitor",

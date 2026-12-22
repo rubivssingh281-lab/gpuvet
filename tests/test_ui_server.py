@@ -118,6 +118,28 @@ class TestUIServer(unittest.TestCase):
                 self.assertEqual(status, 200)
                 self.assertTrue(kill_preview["dry_run"])
                 self.assertFalse(kill_preview["terminated"])
+
+                # 7. PATH sanitizer, VRAM estimator, and bench history endpoints
+                status, san = _http_json(
+                    f"{base}/api/sanitize",
+                    method="POST",
+                    body={"shell": "powershell"},
+                )
+                self.assertEqual(status, 200)
+                self.assertIn("plan", san)
+                self.assertIn("script", san)
+
+                status, est = _http_json(
+                    f"{base}/api/estimate",
+                    method="POST",
+                    body={"model": "llama-3.1-8b", "quant": "int4", "vram_gb": 8.0},
+                )
+                self.assertEqual(status, 200)
+                self.assertIn("estimate", est)
+
+                status, bhist = _http_json(f"{base}/api/bench/history")
+                self.assertEqual(status, 200)
+                self.assertIn("history", bhist)
             finally:
                 server.shutdown()
                 server.server_close()

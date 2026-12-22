@@ -349,6 +349,7 @@
         <div class="btn-row">
           <button class="btn btn-primary" onclick="loadProcesses()">Inspect GPU Processes &amp; Caches</button>
           <button class="btn" onclick="loadHealHistory()">Refresh Self-Heal Audit Log</button>
+          <button class="btn" onclick="previewSanitize()">Preview PATH Sanitizer</button>
         </div>
         <div class="status-line" id="proc-status">Click Inspect to detect suspected zombie Python GPU workers and reclaimable AI caches.</div>
         <div id="proc-list" style="margin-top:10px;"></div>
@@ -418,6 +419,35 @@
           <button class="btn" onclick="runMonitor('contention')">Check VRAM Contention</button>
         </div>
         <pre id="monitor-out">Select a monitor above to inspect live GPU telemetry.</pre>
+      </div>
+      <div class="card">
+        <h2>VRAM &amp; Model-Fit Planner (Offline Calculator)</h2>
+        <div class="btn-row">
+          <select class="ctrl" id="est-model">
+            <option value="llama-3.1-8b">Llama 3.1 8B</option>
+            <option value="qwen2.5-7b">Qwen 2.5 7B</option>
+            <option value="qwen2.5-14b">Qwen 2.5 14B</option>
+            <option value="deepseek-r1-8b">DeepSeek-R1 8B</option>
+            <option value="sdxl-base">Stable Diffusion XL</option>
+            <option value="flux.1-dev">FLUX.1-dev (12B)</option>
+          </select>
+          <select class="ctrl" id="est-quant">
+            <option value="int4">INT4 / Q4_K_M</option>
+            <option value="fp8">FP8</option>
+            <option value="fp16">FP16 / BF16</option>
+            <option value="fp32">FP32</option>
+          </select>
+          <select class="ctrl" id="est-mode">
+            <option value="inference">Inference</option>
+            <option value="qlora">QLoRA Training</option>
+            <option value="lora">LoRA Training</option>
+            <option value="full-ft">Full Fine-Tune</option>
+          </select>
+          <input class="ctrl" id="est-vram" type="number" value="8" min="2" max="256" step="1" style="width:90px" title="GPU VRAM (GB)">
+          <button class="btn btn-primary" onclick="runEstimate()">Check Fit</button>
+          <button class="btn" onclick="loadBenchHistory()">Bench History &amp; Regression</button>
+        </div>
+        <pre id="est-out" style="margin-top:10px;">Select a model and quantization to estimate VRAM fit and safe batch size.</pre>
       </div>
     </section>
 
@@ -652,6 +682,49 @@ Proceed with terminating PID " + pid + "?")) return;
     const res = await api("/api/processes/kill", "POST", { pid, dry_run: false, force: true });
     $("proc-status").textContent = res.message;
     await loadProcesses();
+  }
+
+  async function previewSanitize() {
+    try {
+      const data = await api("/api/sanitize", "POST", { target_python: targetPython(), shell: "powershell" });
+      const p = data.plan || {};
+      $("proc-status").textContent = `Sanitizer removes ${(p.removed_dirs || []).length} conflicting CUDA dir(s) and prepends ${(p.prepended_dirs || []).length} venv lib dir(s).`;
+      $("proc-list").innerHTML = `<div class="finding"><strong>Isolated Launcher Script</strong><pre>${data.script || ""}</pre></div>`;
+    } catch (err) {
+      $("proc-status").textContent = "Sanitize error: " + err.message;
+    }
+  }
+
+  async function runEstimate() {
+    try {
+      const res = await api("/api/estimate", "POST", {
+        model: $("est-model").value,
+        quant: $("est-quant").value,
+        mode: $("est-mode").value,
+        vram_gb: parseFloat($("est-vram").value || "8"),
+      });
+      $("est-out").textContent = res.text;
+    } catch (err) {
+      $("est-out").textContent = "Estimate error: " + err.message;
+    }
+  }
+
+  async function loadBenchHistory() {
+    try {
+      const res = await api("/api/bench/history");
+      const items = res.history || [];
+      if (!items.length) {
+        $("est-out").textContent = "No benchmark history saved yet. Run a hardware suite first.";
+        return;
+      }
+      const lines = items.slice(0, 8).map((x) => `[${x.timestamp_utc}] ${x.profile} (${x.device_name}) -> ${JSON.stringify(x.metrics)}`);
+      if (res.regression) {
+        lines.push("", "Regression Summary: " + res.regression.summary);
+      }
+      $("est-out").textContent = lines.join("\n");
+    } catch (err) {
+      $("est-out").textContent = "Bench history error: " + err.message;
+    }
   }
 
   async function saveSnap() {
