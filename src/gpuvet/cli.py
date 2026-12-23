@@ -31,11 +31,13 @@ from gpuvet.env_sanitizer import (
 )
 from gpuvet.exporters import write_junit_xml, write_sarif
 from gpuvet.fingerprint import collect_fingerprint, render_html, render_json, render_markdown
+from gpuvet.lockfile import DEFAULT_LOCKFILE_PATH, verify_lockfile, write_lockfile
 from gpuvet.monitor import (
     check_multi_gpu_consistency,
     probe_vram_contention,
     sample_thermal_headroom,
 )
+from gpuvet.precision_audit import audit_precision_support
 from gpuvet.precommit import run_precommit_checks
 from gpuvet.process_guard import (
     inspect_gpu_processes,
@@ -49,6 +51,7 @@ from gpuvet.snapshot import (
     load_snapshot,
     save_snapshot,
 )
+from gpuvet.support_bundle import create_support_bundle
 from gpuvet.ui.server import launch_ui
 from gpuvet.vram_estimator import MODEL_CATALOG, estimate_vram
 
@@ -371,6 +374,62 @@ def _cmd_monitor(args: argparse.Namespace) -> int:
     return 2
 
 
+def _cmd_lock(args: argparse.Namespace) -> int:
+    fp = collect_fingerprint(target_python=args.python)
+    lock_path = Path(args.file)
+    if args.lock_action == "save":
+        saved = write_lockfile(fp, output_path=lock_path)
+        print(f"Wrote GPU environment lockfile to {saved}")
+        return 0
+    if args.lock_action == "verify":
+        try:
+            report = verify_lockfile(fp, lockfile_path=lock_path)
+        except (FileNotFoundError, ValueError) as exc:
+            print(str(exc), file=sys.stderr)
+            return 2
+        print(json.dumps(report.to_dict(), indent=2) if args.json else report.format_text())
+        return 0 if report.ok else 1
+    return 2
+
+
+def _cmd_precision(args: argparse.Namespace) -> int:
+    backend = args.backend
+    cc = args.sm
+    if not backend or (backend == "cuda" and not cc):
+        hw = detect_hardware()
+        backend = backend or hw.backend
+        if not cc and hw.devices:
+            cc = hw.devices[0].compute_capability
+    report = audit_precision_support(
+        backend=backend,
+        compute_capability=cc,
+        requested_dtype=args.dtype,
+        strict_determinism=args.strict_determinism,
+    )
+    print(json.dumps(report.to_dict(), indent=2) if args.json else report.format_text())
+    return 1 if (args.dtype and report.warnings) else 0
+
+
+def _cmd_bundle(args: argparse.Namespace) -> int:
+    fp = collect_fingerprint(check_nvcc=args.check_nvcc, target_python=args.python)
+    out = Path(args.output) if args.output else None
+    hist = Path(args.snapshot_dir).parent / "heal_history.jsonl"
+    manifest = create_support_bundle(
+        fp,
+        output_path=out,
+        heal_history_path=hist,
+        redact=not args.no_redact,
+    )
+    if args.json:
+        print(json.dumps(manifest.to_dict(), indent=2))
+    else:
+        print(
+            f"Created {'redacted ' if manifest.redacted else ''}support bundle at "
+            f"{manifest.bundle_path} ({len(manifest.files)} files)."
+        )
+    return 0
+
+
 def _cmd_ui(args: argparse.Namespace) -> int:
     return launch_ui(
         host=args.host,
@@ -568,6 +627,41 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_cont.add_argument("--json", action="store_true")
     p_mon.set_defaults(func=_cmd_monitor)
+
+    p_lock = sub.add_parser(
+        "lock",
+        help="Generate or verify a deterministic gpuvet.lock.json manifest.",
+    )
+    p_lock.add_argument("--file", default=str(DEFAULT_LOCKFILE_PATH), help="Lockfile path.")
+    p_lock.add_argument("--python", default=None, help="Target Python executable or venv root.")
+    p_lock.add_argument("--json", action="store_true")
+    lock_sub = p_lock.add_subparsers(dest="lock_action", required=True)
+    lock_sub.add_parser("save", help="Write gpuvet.lock.json for the current GPU environment.")
+    lock_sub.add_parser("verify", help="Verify current GPU environment against gpuvet.lock.json.")
+    p_lock.set_defaults(func=_cmd_lock)
+
+    p_prec = sub.add_parser(
+        "precision",
+        help="Audit native FP64/TF32/BF16/FP8/FP4, FlashAttention, and determinism support.",
+    )
+    p_prec.add_argument("--backend", choices=("cuda", "rocm", "mps", "cpu"), default=None)
+    p_prec.add_argument("--sm", default=None, help="Compute capability or GFX arch (e.g. 12.0).")
+    p_prec.add_argument("--dtype", choices=("fp64", "bf16", "fp16", "fp8", "fp4"), default=None)
+    p_prec.add_argument("--strict-determinism", action="store_true")
+    p_prec.add_argument("--json", action="store_true")
+    p_prec.set_defaults(func=_cmd_precision)
+
+    p_bun = sub.add_parser(
+        "bundle",
+        help="Create a redacted ZIP diagnostic support bundle for GitHub Issue triage.",
+    )
+    p_bun.add_argument("--output", "-o", default=None, help="Output ZIP file path.")
+    p_bun.add_argument("--python", default=None, help="Target Python executable or venv root.")
+    p_bun.add_argument("--snapshot-dir", default=str(DEFAULT_SNAPSHOT_DIR))
+    p_bun.add_argument("--check-nvcc", action="store_true")
+    p_bun.add_argument("--no-redact", action="store_true", help="Disable username/home redaction.")
+    p_bun.add_argument("--json", action="store_true")
+    p_bun.set_defaults(func=_cmd_bundle)
 
     p_ui = sub.add_parser(
         "ui",

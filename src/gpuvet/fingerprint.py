@@ -12,6 +12,10 @@ from pathlib import Path
 
 from gpuvet.backends import detect_hardware
 from gpuvet.backends.base import CommandRunner, default_command_runner
+from gpuvet.doctor.container_env import (
+    evaluate_container_environment,
+    probe_container_runtime,
+)
 from gpuvet.doctor.dll_walker import walk_native_dependencies
 from gpuvet.doctor.rules import evaluate_environment
 from gpuvet.doctor.wheels import (
@@ -66,6 +70,12 @@ def collect_fingerprint(
         devices=hw.devices,
         check_nvcc=check_nvcc,
     )
+    container_findings = evaluate_container_environment(
+        probe_container_runtime(),
+        backend=hw.backend,
+    )
+    if container_findings:
+        findings = [f for f in findings if f.code != "GPUVET000"] + container_findings
     budget_file = budget_path or Path("gpu-budget.toml")
 
     return Fingerprint(
