@@ -27,12 +27,14 @@ from gpuvet.doctor.healer import (
 )
 from gpuvet.env_sanitizer import build_sanitized_env, render_launcher_script
 from gpuvet.fingerprint import collect_fingerprint, render_html, render_json, render_markdown
+from gpuvet.lockfile import verify_lockfile, write_lockfile
 from gpuvet.models import DiagnosticFinding
 from gpuvet.monitor import (
     check_multi_gpu_consistency,
     probe_vram_contention,
     sample_thermal_headroom,
 )
+from gpuvet.precision_audit import audit_precision_support
 from gpuvet.process_guard import (
     inspect_gpu_processes,
     scan_gpu_caches,
@@ -45,6 +47,7 @@ from gpuvet.snapshot import (
     load_snapshot,
     save_snapshot,
 )
+from gpuvet.support_bundle import create_support_bundle
 from gpuvet.vram_estimator import MODEL_CATALOG, estimate_vram
 
 
@@ -248,6 +251,18 @@ class _GPUVetRequestHandler(BaseHTTPRequestHandler):
             items = load_bench_history(b_hist, limit=20)
             reg = compare_bench_runs(items[1], items[0]).to_dict() if len(items) >= 2 else None
             self._send_json({"history": items, "regression": reg})
+            return
+
+        if path == "/api/precision":
+            hw = detect_hardware(runner=self.server.runner)
+            cc = hw.devices[0].compute_capability if hw.devices else None
+            strict = qs.get("strict", ["0"])[0] in {"1", "true", "yes"}
+            rep = audit_precision_support(
+                backend=hw.backend,
+                compute_capability=cc,
+                strict_determinism=strict,
+            )
+            self._send_json({"precision": rep.to_dict(), "text": rep.format_text()})
             return
 
         self._send_json({"error": f"Unknown endpoint: {path}"}, HTTPStatus.NOT_FOUND)
@@ -456,6 +471,45 @@ class _GPUVetRequestHandler(BaseHTTPRequestHandler):
                         "catalog": sorted(MODEL_CATALOG),
                     }
                 )
+                return
+
+            if path == "/api/lock/save":
+                fp = collect_fingerprint(
+                    runner=self.server.runner,
+                    budget_path=self.server.budget_path,
+                    target_python=target_py,
+                )
+                lock_path = self.server.snapshot_dir.parent / "gpuvet.lock.json"
+                saved = write_lockfile(fp, output_path=lock_path)
+                self._send_json({"saved": str(saved)})
+                return
+
+            if path == "/api/lock/verify":
+                fp = collect_fingerprint(
+                    runner=self.server.runner,
+                    budget_path=self.server.budget_path,
+                    target_python=target_py,
+                )
+                lock_path = self.server.snapshot_dir.parent / "gpuvet.lock.json"
+                lock_rep = verify_lockfile(fp, lockfile_path=lock_path)
+                self._send_json({"report": lock_rep.to_dict(), "text": lock_rep.format_text()})
+                return
+
+            if path == "/api/bundle":
+                fp = collect_fingerprint(
+                    runner=self.server.runner,
+                    budget_path=self.server.budget_path,
+                    target_python=target_py,
+                )
+                out_zip = self.server.snapshot_dir.parent / "gpuvet-support-bundle.zip"
+                manifest = create_support_bundle(
+                    fp,
+                    output_path=out_zip,
+                    heal_history_path=self.server.snapshot_dir.parent / "heal_history.jsonl",
+                    runner=self.server.runner,
+                    redact=bool(payload.get("redact", True)),
+                )
+                self._send_json({"manifest": manifest.to_dict()})
                 return
 
             self._send_json({"error": f"Unknown endpoint: {path}"}, HTTPStatus.NOT_FOUND)

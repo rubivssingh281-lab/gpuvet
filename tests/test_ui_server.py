@@ -140,6 +140,29 @@ class TestUIServer(unittest.TestCase):
                 status, bhist = _http_json(f"{base}/api/bench/history")
                 self.assertEqual(status, 200)
                 self.assertIn("history", bhist)
+
+                # 8. Precision matrix, lockfile save/verify, and redacted support bundle
+                status, prec = _http_json(f"{base}/api/precision")
+                self.assertEqual(status, 200)
+                self.assertIn("precision", prec)
+
+                status, lock_saved = _http_json(f"{base}/api/lock/save", method="POST", body={})
+                self.assertEqual(status, 200)
+                self.assertIn("saved", lock_saved)
+
+                status, lock_ver = _http_json(f"{base}/api/lock/verify", method="POST", body={})
+                self.assertEqual(status, 200)
+                rep = lock_ver["report"]
+                assert isinstance(rep, dict)
+                self.assertTrue(rep["ok"])
+
+                status, bun = _http_json(
+                    f"{base}/api/bundle",
+                    method="POST",
+                    body={"redact": True},
+                )
+                self.assertEqual(status, 200)
+                self.assertIn("manifest", bun)
             finally:
                 server.shutdown()
                 server.server_close()

@@ -470,6 +470,16 @@
         <h2>Shields.io CI Badge Endpoint JSON</h2>
         <pre id="badge-out">{}</pre>
       </div>
+      <div class="card">
+        <h2>Lockfile, Precision Matrix &amp; Redacted Support Bundle</h2>
+        <div class="btn-row">
+          <button class="btn btn-primary" onclick="runPrecision()">Inspect Precision Matrix</button>
+          <button class="btn" onclick="saveLock()">Save gpuvet.lock.json</button>
+          <button class="btn" onclick="verifyLock()">Verify Lockfile</button>
+          <button class="btn btn-success" onclick="exportBundle()">Export Redacted ZIP Bundle</button>
+        </div>
+        <pre id="triage-out" style="margin-top:10px;">Inspect BF16/FP8/FP4 hardware support, pin gpuvet.lock.json, or export a safe redacted issue bundle.</pre>
+      </div>
     </section>
   </main>
 
@@ -724,6 +734,44 @@ Proceed with terminating PID " + pid + "?")) return;
       $("est-out").textContent = lines.join("\n");
     } catch (err) {
       $("est-out").textContent = "Bench history error: " + err.message;
+    }
+  }
+
+  async function runPrecision() {
+    try {
+      const res = await api("/api/precision");
+      $("triage-out").textContent = res.text;
+    } catch (err) {
+      $("triage-out").textContent = "Precision error: " + err.message;
+    }
+  }
+
+  async function saveLock() {
+    try {
+      const res = await api("/api/lock/save", "POST", { target_python: targetPython() });
+      $("triage-out").textContent = "Saved deterministic GPU lockfile to: " + res.saved;
+    } catch (err) {
+      $("triage-out").textContent = "Lock save error: " + err.message;
+    }
+  }
+
+  async function verifyLock() {
+    try {
+      const res = await api("/api/lock/verify", "POST", { target_python: targetPython() });
+      $("triage-out").textContent = res.text;
+    } catch (err) {
+      $("triage-out").textContent = "Lock verify error: " + err.message;
+    }
+  }
+
+  async function exportBundle() {
+    try {
+      const res = await api("/api/bundle", "POST", { target_python: targetPython(), redact: true });
+      const m = res.manifest || {};
+      $("triage-out").textContent =
+        "Created redacted support bundle: " + m.bundle_path + "\nIncluded files: " + (m.files || []).join(", ");
+    } catch (err) {
+      $("triage-out").textContent = "Bundle error: " + err.message;
     }
   }
 
