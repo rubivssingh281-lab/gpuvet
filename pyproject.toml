@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "gpuvet"
-version = "0.5.0"
+version = "0.6.0"
 description = "Local GPU environment doctor, snapshot/diff debugger, transactional self-healer, and pytest runtime guard."
 readme = "README.md"
 license = { text = "MIT" }

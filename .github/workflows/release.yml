@@ -1,0 +1,32 @@
+name: Release to PyPI
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+  id-token: write
+
+jobs:
+  build-and-publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+      - name: Run pre-release verification
+        run: |
+          uv sync --extra dev
+          uv run ruff check src tests
+          uv run mypy --platform win32 src
+          uv run mypy --platform linux src
+          uv run pytest -v
+      - name: Build sdist and wheel
+        run: uv build
+      - name: Publish to PyPI (Trusted Publisher)
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          skip-existing: true

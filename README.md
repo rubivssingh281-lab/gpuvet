@@ -17,6 +17,7 @@
 - **Isolated PATH Sanitizer (`gpuvet sanitize`):** Eliminates `GPUVET007` DLL shadowing by generating per-project PowerShell/CMD/Bash launcher scripts with clean `PATH`/`LD_LIBRARY_PATH`.
 - **VRAM & Model-Fit Planner (`gpuvet estimate`):** Offline calculator for LLM/diffusion weights, KV cache, LoRA/QLoRA training memory, and max safe batch size.
 - **CI Exporters & Regression Tracking (`--sarif`, `--junit`, `bench --history`):** Native SARIF 2.1.0 (GitHub Code Scanning), JUnit XML, and persistent JSONL benchmark regression detection.
+- **Deterministic Lockfiles & Precision Auditor (`gpuvet lock`, `gpuvet precision`, `gpuvet bundle`):** Pin GPU ABI/wheels in `gpuvet.lock.json`, audit native BF16/FP8/FP4/TF32 & determinism flags, diagnose WSL2/Docker GPU passthrough (`GPUVET012`/`GPUVET013`), and export redacted ZIP support bundles.
 - **Shareable Fingerprint & CI Badge (`gpuvet fingerprint`):** Export JSON/Markdown/HTML cards for GitHub issues or emit a shields.io `gpu-health` badge JSON (`--badge-out`).
 - **FLOPS/Watt Efficiency Score (`gpuvet bench`):** Fast FP16/BF16 GEMM micro-benchmark comparing achieved TFLOPS against rated spec and live wattage.
 - **GPU Monitor (`gpuvet monitor`):** Multi-GPU consistency & DDP non-determinism checks, live-slope ($dT/dt$) thermal headroom prediction, and per-PID VRAM contention analysis.
@@ -61,6 +62,11 @@ gpuvet estimate --model llama-3.1-8b --quant int4 --vram-gb 8
 gpuvet doctor --sarif gpuvet.sarif --junit gpuvet.xml
 gpuvet bench --profile both --save-history && gpuvet bench --history
 
+# Pin & verify deterministic GPU lockfile, audit hardware precision, or export a redacted issue bundle
+gpuvet lock save --python C:\ai-env && gpuvet lock verify --python C:\ai-env
+gpuvet precision --sm 12.0 --strict-determinism
+gpuvet bundle --python C:\ai-env -o gpuvet-bundle.zip
+
 # Run quick FLOPS/Watt or full Heavy AI/ML & Heavy Gaming hardware suites
 gpuvet bench --dtype fp16
 gpuvet bench --profile ai --python C:\ai-env\Scripts\python.exe
@@ -103,7 +109,7 @@ def test_model_step():
 ```yaml
 repos:
   - repo: https://github.com/rubivssingh281-lab/gpuvet
-    rev: v0.5.0
+    rev: v0.6.0
     hooks:
       - id: gpuvet-env-check
 ```

@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.6.0 — 2026-12-23
+
+- **Deterministic GPU Lockfile (`gpuvet lock save|verify`):** Emits and verifies canonical `gpuvet.lock.json` manifests with SHA-256 integrity hashing across backend, driver branch, compute capability, and core GPU wheels.
+- **WSL2 & Docker Container Diagnostics (`GPUVET012`, `GPUVET013`):** Detects conflicting native Linux NVIDIA drivers inside WSL2, missing `/usr/lib/wsl/lib/libcuda.so.1`, and containers missing `/dev/nvidia*` despite `NVIDIA_VISIBLE_DEVICES`.
+- **Hardware Precision & Determinism Auditor (`gpuvet precision`):** Maps CUDA `sm_70`–`sm_120`, ROCm GFX targets, and Apple MPS to native `FP64`/`TF32`/`BF16`/`FP16`/`FP8`/`FP4` and FlashAttention-2/3 support with strict determinism flags.
+- **Redacted Diagnostic Support Bundle (`gpuvet bundle`):** Packages fingerprint, SARIF, JUnit, precision/process audits, and heal history into a single ZIP archive with automatic username and home-path redaction.
+- **Open-Source Readiness:** Added `CONTRIBUTING.md`, `docs/ARCHITECTURE.md`, and `.github/workflows/release.yml` (PyPI Trusted Publishing).
+
 ## v0.5.0 — 2026-12-22
 
 - **Isolated PATH / LD_LIBRARY_PATH Sanitizer (`gpuvet sanitize`):** Strips conflicting system CUDA/cuDNN entries, prepends the target venv's `torch/lib` and NVIDIA wheel libraries, sets `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True`, and generates isolated PowerShell (`.ps1`), CMD (`.bat`), or Bash (`.sh`) launcher wrappers without touching global OS PATH.
