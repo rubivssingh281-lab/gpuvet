@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.7.0 — 2026-12-24
+
+- **Hardware Link & Reliability Diagnostics (`gpuvet hardware`, `GPUVET014`–`GPUVET016`):** Parses `nvidia-smi -q -x` XML output to flag PCIe link width downgrades (`warn`), idle ASPM gen drops (`info`), uncorrected DRAM ECC errors (`error`), and disabled Resizable BAR (`BAR1 <= 256 MiB` on `>= 4 GiB` GPUs).
+- **Unified Project Configuration (`gpuvet init`, `gpuvet.config`):** Loads and strictly validates `[tool.gpuvet]` in `pyproject.toml` or standalone `.gpuvet.toml` (defaults for `default_python`, `ignore_rules`, `check_nvcc`, regression thresholds, and `fail_on_warn`).
+- **Diagnostic Baseline & Regression Filtering (`gpuvet baseline save|compare`, `doctor --baseline/--ignore`):** Persists SHA-256 fingerprinted known warnings in `.gpuvet/baseline.json` so CI only gates on newly introduced findings while reporting suppressed and resolved counts.
+- **Public API & Architecture Docs:** Re-exported `GPUHardwareHealth`, `GPUVetConfig`, `BaselineComparison`, and helpers from `gpuvet`, and updated `docs/ARCHITECTURE.md` and `README.md`.
+
 ## v0.6.0 — 2026-12-23
 
 - **Deterministic GPU Lockfile (`gpuvet lock save|verify`):** Emits and verifies canonical `gpuvet.lock.json` manifests with SHA-256 integrity hashing across backend, driver branch, compute capability, and core GPU wheels.

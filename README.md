@@ -109,7 +109,23 @@ def test_model_step():
 ```yaml
 repos:
   - repo: https://github.com/rubivssingh281-lab/gpuvet
-    rev: v0.6.0
+    rev: v0.7.0
     hooks:
       - id: gpuvet-env-check
+```
+
+### v0.7.0 Commands (Hardware Health, Unified Config & Baselines)
+
+```powershell
+# Inspect PCIe link gen/width, BAR1 (Resizable BAR), and ECC counters
+uv run gpuvet hardware
+
+# Scaffold a .gpuvet.toml (or print a [tool.gpuvet] block for pyproject.toml)
+uv run gpuvet init
+uv run gpuvet init --pyproject
+
+# Save acknowledged warnings and gate CI only on new regressions
+uv run gpuvet baseline save --python C:\ai-env\Scripts\python.exe
+uv run gpuvet baseline compare --python C:\ai-env\Scripts\python.exe
+uv run gpuvet doctor --baseline .gpuvet/baseline.json --ignore GPUVET016
 ```

@@ -10,7 +10,8 @@
 
 ## 2. Diagnostic Engine (`gpuvet.doctor`, `gpuvet.fingerprint`, `gpuvet.exporters`)
 - **Native Binary Walker (`dll_walker.py`):** Parses Windows PE import tables and Linux `ldd` outputs *without* importing a broken `torch`, detecting missing MSVC/CUDA/cuDNN DLLs (`GPUVET006`) and `PATH` shadowing (`GPUVET007`).
-- **Rule Matrix (`rules.py`, `driver_eol.py`, `container_env.py`):** Evaluates wheel/CUDA compatibility (`GPUVET001`–`GPUVET005`, Blackwell `sm_120` `cu128` `GPUVET008`), offline NVIDIA driver EOL (`GPUVET009`), ROCm mismatches (`GPUVET011`), and WSL2/Docker GPU passthrough (`GPUVET012`–`GPUVET013`).
+- **Rule Matrix (`rules.py`, `driver_eol.py`, `container_env.py`):** Evaluates wheel/CUDA compatibility (`GPUVET001`–`GPUVET005`, Blackwell `sm_120` `cu128` `GPUVET008`), offline NVIDIA driver EOL (`GPUVET009`), ROCm mismatches (`GPUVET011`), WSL2/Docker GPU passthrough (`GPUVET012`–`GPUVET013`), and PCIe/ReBAR/ECC hardware health (`hardware_health.py`, `GPUVET014`–`GPUVET016`).
+- **Config & Baseline Gating (`gpuvet.config`, `doctor/baseline.py`):** Loads `[tool.gpuvet]` / `.gpuvet.toml` via stdlib `tomllib` and filters acknowledged warnings via SHA-256 fingerprinted baselines.
 - **Exporters (`exporters.py`, `support_bundle.py`, `badge.py`):** Emits Markdown, JSON, HTML, shields.io badges, SARIF 2.1.0, JUnit XML, and redacted ZIP support bundles.
 
 ## 3. Transactional & Runtime Self-Healing (`gpuvet.doctor.healer`, `gpuvet.runtime_heal`, `gpuvet.env_sanitizer`)
