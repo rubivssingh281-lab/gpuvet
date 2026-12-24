@@ -18,6 +18,9 @@ from gpuvet.bench_history import (
     record_bench_run,
 )
 from gpuvet.bench_suite import run_hardware_suite
+from gpuvet.config import ConfigValidationError, load_config, render_starter_config
+from gpuvet.doctor.baseline import filter_findings, load_baseline_keys, save_baseline
+from gpuvet.doctor.hardware_health import evaluate_hardware_health, probe_hardware_health
 from gpuvet.doctor.healer import (
     execute_self_heal,
     heal_and_run_command,
@@ -57,7 +60,33 @@ from gpuvet.vram_estimator import MODEL_CATALOG, estimate_vram
 
 
 def _cmd_doctor(args: argparse.Namespace) -> int:
-    fp = collect_fingerprint(check_nvcc=args.check_nvcc, target_python=args.python)
+    try:
+        cfg = load_config()
+    except ConfigValidationError as exc:
+        print(f"Configuration error: {exc}", file=sys.stderr)
+        return 2
+    target_py = args.python or cfg.default_python
+    check_nvcc = bool(args.check_nvcc or cfg.check_nvcc)
+    fp = collect_fingerprint(check_nvcc=check_nvcc, target_python=target_py)
+
+    ignore_rules = list(cfg.ignore_rules)
+    if args.ignore:
+        ignore_rules.extend(code.strip() for code in args.ignore.split(",") if code.strip())
+    baseline_keys = load_baseline_keys(Path(args.baseline)) if args.baseline else set()
+    if baseline_keys or ignore_rules:
+        comparison = filter_findings(
+            fp.findings,
+            baseline_keys=baseline_keys,
+            ignore_rules=ignore_rules,
+        )
+        fp.findings = comparison.new_findings
+        if comparison.suppressed_findings:
+            print(
+                f"Suppressed {len(comparison.suppressed_findings)} finding(s) "
+                "via baseline/ignore rules.",
+                file=sys.stderr,
+            )
+
     if args.sarif:
         out_s = write_sarif(fp, Path(args.sarif))
         print(f"Wrote SARIF 2.1.0 report to {out_s}", file=sys.stderr)
@@ -69,7 +98,10 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
     else:
         print(render_markdown(fp))
     has_errors = any(f.severity == "error" for f in fp.findings)
-    return 1 if has_errors else 0
+    has_warns = any(f.severity == "warn" for f in fp.findings)
+    if has_errors or (cfg.fail_on_warn and has_warns):
+        return 1
+    return 0
 
 
 def _cmd_heal(args: argparse.Namespace) -> int:
@@ -430,6 +462,99 @@ def _cmd_bundle(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_hardware(args: argparse.Namespace) -> int:
+    records = probe_hardware_health()
+    findings = evaluate_hardware_health(records)
+    if args.json:
+        payload = {
+            "gpus": [
+                {
+                    "index": r.index,
+                    "name": r.name,
+                    "pcie_gen_current": r.pcie_gen_current,
+                    "pcie_gen_max": r.pcie_gen_max,
+                    "pcie_width_current": r.pcie_width_current,
+                    "pcie_width_max": r.pcie_width_max,
+                    "bar1_total_mb": r.bar1_total_mb,
+                    "vram_total_mb": r.vram_total_mb,
+                    "ecc_enabled": r.ecc_enabled,
+                    "ecc_uncorrected_volatile": r.ecc_uncorrected_volatile,
+                    "ecc_uncorrected_aggregate": r.ecc_uncorrected_aggregate,
+                }
+                for r in records
+            ],
+            "findings": [
+                {
+                    "code": f.code,
+                    "severity": f.severity,
+                    "title": f.title,
+                    "detail": f.detail,
+                }
+                for f in findings
+            ],
+        }
+        print(json.dumps(payload, indent=2))
+    elif not records:
+        print("No NVIDIA hardware telemetry available (nvidia-smi -q -x returned empty).")
+    else:
+        for r in records:
+            gen_s = f"Gen{r.pcie_gen_current}/Gen{r.pcie_gen_max}"
+            wid_s = f"x{r.pcie_width_current}/x{r.pcie_width_max}"
+            print(
+                f"GPU {r.index} ({r.name}): PCIe {gen_s} {wid_s} | "
+                f"BAR1 {r.bar1_total_mb or 'N/A'} MiB / VRAM {r.vram_total_mb or 'N/A'} MiB | "
+                f"ECC={'on' if r.ecc_enabled else ('off' if r.ecc_enabled is False else 'N/A')}"
+            )
+        for f in findings:
+            print(f"  [{f.severity.upper()}] {f.code} — {f.title}: {f.detail}")
+    return 1 if any(f.severity == "error" for f in findings) else 0
+
+
+def _cmd_init(args: argparse.Namespace) -> int:
+    target = Path(args.output)
+    if args.pyproject:
+        print(render_starter_config(for_pyproject=True))
+        return 0
+    if target.exists() and not args.force:
+        print(f"Config already exists at {target}. Use --force to overwrite.", file=sys.stderr)
+        return 1
+    target.write_text(render_starter_config(for_pyproject=False), encoding="utf-8")
+    print(f"Wrote starter config to {target}")
+    return 0
+
+
+def _cmd_baseline(args: argparse.Namespace) -> int:
+    path = Path(args.file)
+    fp = collect_fingerprint(check_nvcc=args.check_nvcc, target_python=args.python)
+    if args.baseline_action == "save":
+        payload = save_baseline(fp.findings, path, note=args.note)
+        entries = payload.get("entries", [])
+        count = len(entries) if isinstance(entries, list) else 0
+        print(f"Saved diagnostic baseline to {path} ({count} finding(s)).")
+        return 0
+    comparison = filter_findings(fp.findings, baseline_keys=load_baseline_keys(path))
+    if args.json:
+        print(
+            json.dumps(
+                {
+                    "new": [f.code for f in comparison.new_findings],
+                    "suppressed": [f.code for f in comparison.suppressed_findings],
+                    "resolved_keys": comparison.resolved_keys,
+                },
+                indent=2,
+            )
+        )
+    else:
+        print(
+            f"Baseline compare: {len(comparison.new_findings)} new, "
+            f"{len(comparison.suppressed_findings)} suppressed, "
+            f"{len(comparison.resolved_keys)} resolved."
+        )
+        for f in comparison.new_findings:
+            print(f"  [NEW {f.severity.upper()}] {f.code} — {f.title}")
+    return 1 if any(f.severity == "error" for f in comparison.new_findings) else 0
+
+
 def _cmd_ui(args: argparse.Namespace) -> int:
     return launch_ui(
         host=args.host,
@@ -461,6 +586,8 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_doc.add_argument("--sarif", default=None, help="Write SARIF 2.1.0 report to this path.")
     p_doc.add_argument("--junit", default=None, help="Write JUnit XML report to this path.")
+    p_doc.add_argument("--baseline", default=None, help="Suppress findings in baseline JSON.")
+    p_doc.add_argument("--ignore", default=None, help="Comma-separated rule codes to ignore.")
     p_doc.set_defaults(func=_cmd_doctor)
 
     p_heal = sub.add_parser(
@@ -662,6 +789,36 @@ def build_parser() -> argparse.ArgumentParser:
     p_bun.add_argument("--no-redact", action="store_true", help="Disable username/home redaction.")
     p_bun.add_argument("--json", action="store_true")
     p_bun.set_defaults(func=_cmd_bundle)
+
+    p_hw = sub.add_parser(
+        "hardware",
+        help="Inspect PCIe link gen/width, BAR1 (Resizable BAR), and ECC error health.",
+    )
+    p_hw.add_argument("--json", action="store_true")
+    p_hw.set_defaults(func=_cmd_hardware)
+
+    p_init = sub.add_parser(
+        "init",
+        help="Generate a starter .gpuvet.toml (or print a [tool.gpuvet] block).",
+    )
+    p_init.add_argument("--output", "-o", default=".gpuvet.toml", help="Config output path.")
+    p_init.add_argument("--pyproject", action="store_true", help="Print [tool.gpuvet] block.")
+    p_init.add_argument("--force", action="store_true", help="Overwrite existing config file.")
+    p_init.set_defaults(func=_cmd_init)
+
+    p_base = sub.add_parser(
+        "baseline",
+        help="Save or compare a diagnostic baseline JSON for CI regression gating.",
+    )
+    p_base.add_argument("--file", default=".gpuvet/baseline.json", help="Baseline JSON path.")
+    p_base.add_argument("--python", default=None, help="Target Python executable or venv root.")
+    p_base.add_argument("--check-nvcc", action="store_true")
+    p_base.add_argument("--note", default=None, help="Optional note stored in baseline JSON.")
+    p_base.add_argument("--json", action="store_true")
+    base_sub = p_base.add_subparsers(dest="baseline_action", required=True)
+    base_sub.add_parser("save", help="Record current findings as the acknowledged baseline.")
+    base_sub.add_parser("compare", help="Show new, suppressed, and resolved findings.")
+    p_base.set_defaults(func=_cmd_baseline)
 
     p_ui = sub.add_parser(
         "ui",

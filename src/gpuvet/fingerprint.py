@@ -17,6 +17,10 @@ from gpuvet.doctor.container_env import (
     probe_container_runtime,
 )
 from gpuvet.doctor.dll_walker import walk_native_dependencies
+from gpuvet.doctor.hardware_health import (
+    evaluate_hardware_health,
+    probe_hardware_health,
+)
 from gpuvet.doctor.rules import evaluate_environment
 from gpuvet.doctor.wheels import (
     detect_external_env_site_packages,
@@ -76,6 +80,10 @@ def collect_fingerprint(
     )
     if container_findings:
         findings = [f for f in findings if f.code != "GPUVET000"] + container_findings
+    if hw.backend == "cuda":
+        hw_findings = evaluate_hardware_health(probe_hardware_health(runner=run))
+        if hw_findings:
+            findings = [f for f in findings if f.code != "GPUVET000"] + hw_findings
     budget_file = budget_path or Path("gpu-budget.toml")
 
     return Fingerprint(
