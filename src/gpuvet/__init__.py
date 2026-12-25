@@ -1,7 +1,13 @@
 """gpuvet: Local GPU environment doctor, snapshot/diff debugger, self-healer, and pytest guard."""
 
-__version__ = "0.7.0"
+__version__ = "0.8.0"
 
+from gpuvet.bench_bandwidth import (  # noqa: E402
+    BandwidthScore,
+    evaluate_bandwidth,
+    lookup_rated_vram_bandwidth,
+    theoretical_pcie_bandwidth_gbps,
+)
 from gpuvet.config import ConfigValidationError, GPUVetConfig, load_config  # noqa: E402
 from gpuvet.doctor.baseline import (  # noqa: E402
     BaselineComparison,
@@ -14,9 +20,16 @@ from gpuvet.doctor.hardware_health import (  # noqa: E402
     evaluate_hardware_health,
     probe_hardware_health,
 )
+from gpuvet.doctor.ml_compat import evaluate_ml_compatibility  # noqa: E402
 from gpuvet.env_sanitizer import SanitizedEnvPlan, build_sanitized_env  # noqa: E402
+from gpuvet.env_scanner import EnvMatrixReport, VenvGPUSummary, scan_env_matrix  # noqa: E402
 from gpuvet.lockfile import LockVerifyReport, verify_lockfile, write_lockfile  # noqa: E402
 from gpuvet.precision_audit import PrecisionSupportReport, audit_precision_support  # noqa: E402
+from gpuvet.pytest_plugin.determinism import (  # noqa: E402
+    DeterminismCheckReport,
+    audit_determinism_env,
+    format_vram_leak_message,
+)
 from gpuvet.runtime_heal import (  # noqa: E402
     RecoveryEvent,
     RuntimeHealReport,
@@ -27,9 +40,12 @@ from gpuvet.support_bundle import BundleManifest, create_support_bundle  # noqa:
 from gpuvet.vram_estimator import VRAMEstimate, estimate_vram  # noqa: E402
 
 __all__ = [
+    "BandwidthScore",
     "BaselineComparison",
     "BundleManifest",
     "ConfigValidationError",
+    "DeterminismCheckReport",
+    "EnvMatrixReport",
     "GPUHardwareHealth",
     "GPUVetConfig",
     "LockVerifyReport",
@@ -38,19 +54,27 @@ __all__ = [
     "RuntimeHealReport",
     "SanitizedEnvPlan",
     "VRAMEstimate",
+    "VenvGPUSummary",
     "__version__",
+    "audit_determinism_env",
     "audit_precision_support",
     "build_sanitized_env",
     "create_support_bundle",
     "estimate_vram",
+    "evaluate_bandwidth",
     "evaluate_hardware_health",
+    "evaluate_ml_compatibility",
     "filter_findings",
+    "format_vram_leak_message",
     "load_baseline_keys",
     "load_config",
+    "lookup_rated_vram_bandwidth",
     "probe_hardware_health",
     "run_with_self_heal",
     "save_baseline",
+    "scan_env_matrix",
     "self_heal",
+    "theoretical_pcie_bandwidth_gbps",
     "verify_lockfile",
     "write_lockfile",
 ]

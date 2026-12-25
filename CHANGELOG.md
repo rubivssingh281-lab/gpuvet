@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.8.0 — 2026-12-25
+
+- **ML Ecosystem ABI Auditor (`gpuvet compat`, `GPUVET017`–`GPUVET019`, `/api/compat`):** Pure-Python checks for NumPy 2.x vs PyTorch `<2.3` ABI crashes, `torch`/`torchvision`/`torchaudio` CUDA tag skew, GPU-only packages paired with CPU-only wheels, and unofficial Windows `flash-attn` advisories.
+- **Cross-Venv GPU Environment Scanner (`gpuvet envs`):** Discovers local venv/conda/uv environments without activating them, reports wheel drift, and estimates reclaimable disk space from duplicate multi-GB CUDA wheel installs.
+- **VRAM & PCIe Bandwidth Evaluator (`gpuvet bandwidth`):** Compares measured GB/s against laptop/desktop-aware rated VRAM specs and theoretical PCIe Gen1–Gen6 lane ceilings with `healthy` / `suboptimal` / `throttled` verdicts.
+- **Pytest Determinism Contract Auditor (`gpuvet.pytest_plugin.determinism`):** Validates `CUBLAS_WORKSPACE_CONFIG`, `PYTHONHASHSEED`, and `NVIDIA_TF32_OVERRIDE` env contracts and adds actionable VRAM leak message formatting.
+
 ## v0.7.0 — 2026-12-24
 
 - **Hardware Link & Reliability Diagnostics (`gpuvet hardware`, `GPUVET014`–`GPUVET016`):** Parses `nvidia-smi -q -x` XML output to flag PCIe link width downgrades (`warn`), idle ASPM gen drops (`info`), uncorrected DRAM ECC errors (`error`), and disabled Resizable BAR (`BAR1 <= 256 MiB` on `>= 4 GiB` GPUs).
