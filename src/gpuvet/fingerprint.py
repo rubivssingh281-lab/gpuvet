@@ -21,6 +21,7 @@ from gpuvet.doctor.hardware_health import (
     evaluate_hardware_health,
     probe_hardware_health,
 )
+from gpuvet.doctor.ml_compat import evaluate_ml_compatibility
 from gpuvet.doctor.rules import evaluate_environment
 from gpuvet.doctor.wheels import (
     detect_external_env_site_packages,
@@ -80,6 +81,9 @@ def collect_fingerprint(
     )
     if container_findings:
         findings = [f for f in findings if f.code != "GPUVET000"] + container_findings
+    ml_findings = evaluate_ml_compatibility(wheels, os_name=platform.system())
+    if ml_findings:
+        findings = [f for f in findings if f.code != "GPUVET000"] + ml_findings
     if hw.backend == "cuda":
         hw_findings = evaluate_hardware_health(probe_hardware_health(runner=run))
         if hw_findings:

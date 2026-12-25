@@ -25,6 +25,8 @@ from gpuvet.doctor.healer import (
     load_heal_history,
     rollback_from_freeze,
 )
+from gpuvet.doctor.ml_compat import evaluate_ml_compatibility
+from gpuvet.doctor.wheels import detect_external_env_site_packages, scan_installed_wheels
 from gpuvet.env_sanitizer import build_sanitized_env, render_launcher_script
 from gpuvet.fingerprint import collect_fingerprint, render_html, render_json, render_markdown
 from gpuvet.lockfile import verify_lockfile, write_lockfile
@@ -263,6 +265,28 @@ class _GPUVetRequestHandler(BaseHTTPRequestHandler):
                 strict_determinism=strict,
             )
             self._send_json({"precision": rep.to_dict(), "text": rep.format_text()})
+            return
+
+        if path == "/api/compat":
+            target_py = qs.get("target_python", [None])[0] or self.server.default_python or None
+            site_pkgs = detect_external_env_site_packages(target_py)
+            wheels = scan_installed_wheels(site_packages=site_pkgs)
+            findings = evaluate_ml_compatibility(wheels)
+            self._send_json(
+                {
+                    "wheel_count": len(wheels),
+                    "findings": [
+                        {
+                            "code": f.code,
+                            "severity": f.severity,
+                            "title": f.title,
+                            "detail": f.detail,
+                            "fix_command": f.fix_command,
+                        }
+                        for f in findings
+                    ],
+                }
+            )
             return
 
         self._send_json({"error": f"Unknown endpoint: {path}"}, HTTPStatus.NOT_FOUND)

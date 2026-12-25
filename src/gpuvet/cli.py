@@ -11,6 +11,7 @@ from gpuvet import __version__
 from gpuvet.backends import detect_hardware
 from gpuvet.badge import write_badge_json
 from gpuvet.bench import run_benchmark
+from gpuvet.bench_bandwidth import evaluate_bandwidth
 from gpuvet.bench_history import (
     DEFAULT_BENCH_HISTORY_PATH,
     compare_bench_runs,
@@ -27,11 +28,14 @@ from gpuvet.doctor.healer import (
     load_heal_history,
     rollback_from_freeze,
 )
+from gpuvet.doctor.ml_compat import evaluate_ml_compatibility
+from gpuvet.doctor.wheels import detect_external_env_site_packages, scan_installed_wheels
 from gpuvet.env_sanitizer import (
     build_sanitized_env,
     render_launcher_script,
     write_launcher_script,
 )
+from gpuvet.env_scanner import scan_env_matrix
 from gpuvet.exporters import write_junit_xml, write_sarif
 from gpuvet.fingerprint import collect_fingerprint, render_html, render_json, render_markdown
 from gpuvet.lockfile import DEFAULT_LOCKFILE_PATH, verify_lockfile, write_lockfile
@@ -555,6 +559,112 @@ def _cmd_baseline(args: argparse.Namespace) -> int:
     return 1 if any(f.severity == "error" for f in comparison.new_findings) else 0
 
 
+def _cmd_compat(args: argparse.Namespace) -> int:
+    site_pkgs = detect_external_env_site_packages(args.python)
+    wheels = scan_installed_wheels(site_packages=site_pkgs)
+    findings = evaluate_ml_compatibility(wheels)
+    if args.json:
+        print(
+            json.dumps(
+                {
+                    "wheel_count": len(wheels),
+                    "findings": [
+                        {
+                            "code": f.code,
+                            "severity": f.severity,
+                            "title": f.title,
+                            "detail": f.detail,
+                            "fix_command": f.fix_command,
+                        }
+                        for f in findings
+                    ],
+                },
+                indent=2,
+            )
+        )
+    elif not findings:
+        print(f"ML ecosystem compatibility check OK ({len(wheels)} package(s) inspected).")
+    else:
+        for f in findings:
+            print(f"[{f.severity.upper()}] {f.code} — {f.title}: {f.detail}")
+            if f.fix_command:
+                print(f"  fix: {f.fix_command}")
+    return 1 if any(f.severity == "error" for f in findings) else 0
+
+
+def _cmd_envs(args: argparse.Namespace) -> int:
+    roots = [Path(p) for p in args.root] if args.root else [Path.cwd()]
+    report = scan_env_matrix(roots, max_depth=args.max_depth)
+    if args.json:
+        print(
+            json.dumps(
+                {
+                    "scanned_roots": report.scanned_roots,
+                    "duplicate_cuda_envs": report.duplicate_cuda_envs,
+                    "estimated_reclaimable_gb": report.estimated_reclaimable_gb,
+                    "environments": [
+                        {
+                            "env_path": e.env_path,
+                            "torch_version": e.torch_version,
+                            "torch_local_tag": e.torch_local_tag,
+                            "wheel_count": e.wheel_count,
+                        }
+                        for e in report.environments
+                    ],
+                },
+                indent=2,
+            )
+        )
+    elif not report.environments:
+        print("No Python virtual environments discovered.")
+    else:
+        for e in report.environments:
+            print(
+                f"{e.env_path} — torch={e.torch_version or 'not installed'} "
+                f"({e.torch_local_tag or 'n/a'}, {e.wheel_count} GPU/ML wheel(s))"
+            )
+        if report.duplicate_cuda_envs:
+            print(
+                f"Duplicate CUDA envs: {report.duplicate_cuda_envs} "
+                f"(~{report.estimated_reclaimable_gb} GB potentially reclaimable)."
+            )
+    return 0
+
+
+def _cmd_bandwidth(args: argparse.Namespace) -> int:
+    hw = detect_hardware()
+    gpu_name = args.gpu or (hw.devices[0].name if hw.devices else "Unknown GPU")
+    score = evaluate_bandwidth(
+        gpu_name,
+        measured_vram_gbps=args.measured_gbps,
+        pcie_gen=args.pcie_gen,
+        pcie_width=args.pcie_width,
+    )
+    if args.json:
+        print(
+            json.dumps(
+                {
+                    "gpu_name": score.gpu_name,
+                    "rated_vram_gbps": score.rated_vram_gbps,
+                    "measured_vram_gbps": score.measured_vram_gbps,
+                    "vram_efficiency_pct": score.vram_efficiency_pct,
+                    "pcie_ceiling_gbps": score.pcie_ceiling_gbps,
+                    "verdict": score.verdict,
+                },
+                indent=2,
+            )
+        )
+    else:
+        print(
+            f"{score.gpu_name}: rated VRAM={score.rated_vram_gbps or 'N/A'} GB/s | "
+            f"measured={score.measured_vram_gbps or 'N/A'} GB/s | "
+            f"eff={score.vram_efficiency_pct or 'N/A'}% | "
+            f"PCIe ceiling={score.pcie_ceiling_gbps or 'N/A'} GB/s | "
+            f"verdict={score.verdict}"
+        )
+    return 0
+
+
 def _cmd_ui(args: argparse.Namespace) -> int:
     return launch_ui(
         host=args.host,
@@ -819,6 +929,34 @@ def build_parser() -> argparse.ArgumentParser:
     base_sub.add_parser("save", help="Record current findings as the acknowledged baseline.")
     base_sub.add_parser("compare", help="Show new, suppressed, and resolved findings.")
     p_base.set_defaults(func=_cmd_baseline)
+
+    p_compat = sub.add_parser(
+        "compat",
+        help="Audit ML ecosystem wheel compatibility (NumPy/PyTorch ABI, tag skew).",
+    )
+    p_compat.add_argument("--python", default=None, help="Target Python executable or venv root.")
+    p_compat.add_argument("--json", action="store_true")
+    p_compat.set_defaults(func=_cmd_compat)
+
+    p_envs = sub.add_parser(
+        "envs",
+        help="Scan local virtual environments for GPU wheel drift and duplicate CUDA installs.",
+    )
+    p_envs.add_argument("--root", action="append", default=None, help="Root folder to scan.")
+    p_envs.add_argument("--max-depth", type=int, default=2, help="Directory traversal depth.")
+    p_envs.add_argument("--json", action="store_true")
+    p_envs.set_defaults(func=_cmd_envs)
+
+    p_bw = sub.add_parser(
+        "bandwidth",
+        help="Check rated VRAM bandwidth, PCIe transfer ceilings, and measured efficiency.",
+    )
+    p_bw.add_argument("--gpu", default=None, help="Override GPU model name.")
+    p_bw.add_argument("--measured-gbps", type=float, default=None, help="Measured VRAM GB/s.")
+    p_bw.add_argument("--pcie-gen", type=int, default=None, help="PCIe generation (1-6).")
+    p_bw.add_argument("--pcie-width", type=int, default=None, help="PCIe link width (e.g. 8, 16).")
+    p_bw.add_argument("--json", action="store_true")
+    p_bw.set_defaults(func=_cmd_bandwidth)
 
     p_ui = sub.add_parser(
         "ui",
