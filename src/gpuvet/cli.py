@@ -21,6 +21,7 @@ from gpuvet.bench_history import (
 from gpuvet.bench_suite import run_hardware_suite
 from gpuvet.config import ConfigValidationError, load_config, render_starter_config
 from gpuvet.doctor.baseline import filter_findings, load_baseline_keys, save_baseline
+from gpuvet.doctor.catalog import get_rule, list_rules
 from gpuvet.doctor.hardware_health import evaluate_hardware_health, probe_hardware_health
 from gpuvet.doctor.healer import (
     execute_self_heal,
@@ -28,6 +29,7 @@ from gpuvet.doctor.healer import (
     load_heal_history,
     rollback_from_freeze,
 )
+from gpuvet.doctor.installer import recommend_torch_install
 from gpuvet.doctor.ml_compat import evaluate_ml_compatibility
 from gpuvet.doctor.wheels import detect_external_env_site_packages, scan_installed_wheels
 from gpuvet.env_sanitizer import (
@@ -665,6 +667,85 @@ def _cmd_bandwidth(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_explain(args: argparse.Namespace) -> int:
+    if args.code:
+        rule = get_rule(args.code)
+        if rule is None:
+            print(f"Unknown diagnostic rule code: {args.code}", file=sys.stderr)
+            return 1
+        if args.json:
+            print(
+                json.dumps(
+                    {
+                        "code": rule.code,
+                        "category": rule.category,
+                        "default_severity": rule.default_severity,
+                        "title": rule.title,
+                        "summary": rule.summary,
+                        "remediation": rule.remediation,
+                        "platforms": list(rule.platforms),
+                    },
+                    indent=2,
+                )
+            )
+        else:
+            print(f"{rule.code} [{rule.default_severity.upper()} · {rule.category}] — {rule.title}")
+            print(f"  Summary:     {rule.summary}")
+            print(f"  Remediation: {rule.remediation}")
+            print(f"  Platforms:   {', '.join(rule.platforms)}")
+        return 0
+
+    rules = list_rules(category=args.category)
+    if args.json:
+        print(
+            json.dumps(
+                [
+                    {
+                        "code": r.code,
+                        "category": r.category,
+                        "default_severity": r.default_severity,
+                        "title": r.title,
+                    }
+                    for r in rules
+                ],
+                indent=2,
+            )
+        )
+    else:
+        for r in rules:
+            print(f"{r.code}  [{r.default_severity.upper():5}]  {r.category:12}  {r.title}")
+    return 0
+
+
+def _cmd_install_cmd(args: argparse.Namespace) -> int:
+    hw = detect_hardware()
+    rec = recommend_torch_install(
+        backend=hw.backend,
+        devices=hw.devices,
+        driver_max_cuda=hw.driver_max_cuda,
+        use_uv=args.uv,
+        target_python=args.python,
+        include_audio=args.include_audio,
+    )
+    if args.json:
+        print(
+            json.dumps(
+                {
+                    "backend": rec.backend,
+                    "wheel_tag": rec.wheel_tag,
+                    "index_url": rec.index_url,
+                    "command": rec.command,
+                    "rationale": rec.rationale,
+                },
+                indent=2,
+            )
+        )
+    else:
+        print(f"Recommended wheel tag: {rec.wheel_tag} ({rec.rationale})")
+        print(rec.command)
+    return 0
+
+
 def _cmd_ui(args: argparse.Namespace) -> int:
     return launch_ui(
         host=args.host,
@@ -957,6 +1038,25 @@ def build_parser() -> argparse.ArgumentParser:
     p_bw.add_argument("--pcie-width", type=int, default=None, help="PCIe link width (e.g. 8, 16).")
     p_bw.add_argument("--json", action="store_true")
     p_bw.set_defaults(func=_cmd_bandwidth)
+
+    p_exp = sub.add_parser(
+        "explain",
+        help="Explain a GPUVET diagnostic rule code (or list all rules offline).",
+    )
+    p_exp.add_argument("code", nargs="?", default=None, help="Rule code (e.g. GPUVET007).")
+    p_exp.add_argument("--category", default=None, help="Filter rules by category.")
+    p_exp.add_argument("--json", action="store_true")
+    p_exp.set_defaults(func=_cmd_explain)
+
+    p_inst = sub.add_parser(
+        "install-cmd",
+        help="Print the exact pip/uv PyTorch install command for this GPU.",
+    )
+    p_inst.add_argument("--uv", action="store_true", help="Emit a uv pip install command.")
+    p_inst.add_argument("--python", default=None, help="Target Python executable or venv path.")
+    p_inst.add_argument("--include-audio", action="store_true", help="Include torchaudio.")
+    p_inst.add_argument("--json", action="store_true")
+    p_inst.set_defaults(func=_cmd_install_cmd)
 
     p_ui = sub.add_parser(
         "ui",
