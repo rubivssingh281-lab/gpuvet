@@ -1,6 +1,6 @@
 """gpuvet: Local GPU environment doctor, snapshot/diff debugger, self-healer, and pytest guard."""
 
-__version__ = "0.8.0"
+__version__ = "0.9.0"
 
 from gpuvet.bench_bandwidth import (  # noqa: E402
     BandwidthScore,
@@ -15,10 +15,15 @@ from gpuvet.doctor.baseline import (  # noqa: E402
     load_baseline_keys,
     save_baseline,
 )
+from gpuvet.doctor.catalog import RuleSpec, get_rule, list_rules  # noqa: E402
 from gpuvet.doctor.hardware_health import (  # noqa: E402
     GPUHardwareHealth,
     evaluate_hardware_health,
     probe_hardware_health,
+)
+from gpuvet.doctor.installer import (  # noqa: E402
+    InstallRecommendation,
+    recommend_torch_install,
 )
 from gpuvet.doctor.ml_compat import evaluate_ml_compatibility  # noqa: E402
 from gpuvet.env_sanitizer import SanitizedEnvPlan, build_sanitized_env  # noqa: E402
@@ -48,9 +53,11 @@ __all__ = [
     "EnvMatrixReport",
     "GPUHardwareHealth",
     "GPUVetConfig",
+    "InstallRecommendation",
     "LockVerifyReport",
     "PrecisionSupportReport",
     "RecoveryEvent",
+    "RuleSpec",
     "RuntimeHealReport",
     "SanitizedEnvPlan",
     "VRAMEstimate",
@@ -66,10 +73,13 @@ __all__ = [
     "evaluate_ml_compatibility",
     "filter_findings",
     "format_vram_leak_message",
+    "get_rule",
+    "list_rules",
     "load_baseline_keys",
     "load_config",
     "lookup_rated_vram_bandwidth",
     "probe_hardware_health",
+    "recommend_torch_install",
     "run_with_self_heal",
     "save_baseline",
     "scan_env_matrix",

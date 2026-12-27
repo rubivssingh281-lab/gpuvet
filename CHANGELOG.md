@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.9.0 — 2026-12-27
+
+- **Offline Diagnostic Rule Catalog (`gpuvet explain`, `gpuvet.doctor.catalog`):** Centralizes `GPUVET000`–`GPUVET019` with severities, categories, summaries, affected platforms, and remediation steps for instant offline lookup.
+- **Hardware-Aware PyTorch Install Recommender (`gpuvet install-cmd`, `gpuvet.doctor.installer`):** Recommends exact `pip` / `uv pip` install commands and wheel index URLs tailored to detected GPUs (including Blackwell `sm_120` → `cu128`, older CUDA, ROCm 6.2, MPS, and CPU).
+
 ## v0.8.0 — 2026-12-25
 
 - **ML Ecosystem ABI Auditor (`gpuvet compat`, `GPUVET017`–`GPUVET019`, `/api/compat`):** Pure-Python checks for NumPy 2.x vs PyTorch `<2.3` ABI crashes, `torch`/`torchvision`/`torchaudio` CUDA tag skew, GPU-only packages paired with CPU-only wheels, and unofficial Windows `flash-attn` advisories.
