@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.0.0 — 2026-12-28
+
+- **Stable 1.0 Release (`Development Status :: 5 - Production/Stable`):** Zero third-party core runtime dependencies, 107 unit tests, strict cross-platform `mypy` (`win32` + `linux`), and green CI across Windows/Ubuntu × Python 3.11/3.12.
+- **Composite Health Score (`gpuvet score`, `GET /api/score`, `gpuvet.health_score`):** Deterministic `0–100` score and `A`–`F` grade with weighted severity deductions and prioritized `top_action`.
+- **Shell Tab Completions (`gpuvet completion bash|zsh|powershell`, `gpuvet.completions`):** Native zero-dependency completion scripts for POSIX shells and Windows PowerShell.
+
 ## v0.9.0 — 2026-12-27
 
 - **Offline Diagnostic Rule Catalog (`gpuvet explain`, `gpuvet.doctor.catalog`):** Centralizes `GPUVET000`–`GPUVET019` with severities, categories, summaries, affected platforms, and remediation steps for instant offline lookup.

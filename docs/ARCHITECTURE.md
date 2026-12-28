@@ -32,5 +32,5 @@
 - Zombie GPU worker detector, AI cache footprint scanner, and safe manual PID termination.
 
 ## 6. Interfaces (`gpuvet.cli`, `gpuvet.ui`)
-- Standard-library `argparse` CLI (`gpuvet ...`).
+- Standard-library `argparse` CLI (`gpuvet ...`) with native `bash`/`zsh`/`powershell` completions (`completions.py`) and composite `0–100` health scoring (`health_score.py`).
 - Localhost-only, zero-dependency `ThreadingHTTPServer` + single-page Glary Utilities-style web interface (`gpuvet ui`).

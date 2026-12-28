@@ -109,12 +109,12 @@ def test_model_step():
 ```yaml
 repos:
   - repo: https://github.com/rubivssingh281-lab/gpuvet
-    rev: v0.9.0
+    rev: v1.0.0
     hooks:
       - id: gpuvet-env-check
 ```
 
-### v0.9.0 Commands (Hardware Health, Unified Config & Baselines)
+### v1.0.0 Commands (Hardware Health, Unified Config & Baselines)
 
 ```powershell
 # Inspect PCIe link gen/width, BAR1 (Resizable BAR), and ECC counters
