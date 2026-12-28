@@ -29,6 +29,7 @@ from gpuvet.doctor.ml_compat import evaluate_ml_compatibility
 from gpuvet.doctor.wheels import detect_external_env_site_packages, scan_installed_wheels
 from gpuvet.env_sanitizer import build_sanitized_env, render_launcher_script
 from gpuvet.fingerprint import collect_fingerprint, render_html, render_json, render_markdown
+from gpuvet.health_score import compute_health_score
 from gpuvet.lockfile import verify_lockfile, write_lockfile
 from gpuvet.models import DiagnosticFinding
 from gpuvet.monitor import (
@@ -285,6 +286,23 @@ class _GPUVetRequestHandler(BaseHTTPRequestHandler):
                         }
                         for f in findings
                     ],
+                }
+            )
+            return
+
+        if path == "/api/score":
+            target_py = qs.get("target_python", [None])[0] or self.server.default_python or None
+            fp = collect_fingerprint(runner=self.server.runner, target_python=target_py)
+            score_rep = compute_health_score(fp.findings)
+            self._send_json(
+                {
+                    "score": score_rep.score,
+                    "grade": score_rep.grade,
+                    "error_count": score_rep.error_count,
+                    "warn_count": score_rep.warn_count,
+                    "info_count": score_rep.info_count,
+                    "deductions": score_rep.deductions,
+                    "top_action": score_rep.top_action,
                 }
             )
             return

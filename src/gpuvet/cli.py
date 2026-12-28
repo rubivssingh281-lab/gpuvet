@@ -19,6 +19,7 @@ from gpuvet.bench_history import (
     record_bench_run,
 )
 from gpuvet.bench_suite import run_hardware_suite
+from gpuvet.completions import generate_completion
 from gpuvet.config import ConfigValidationError, load_config, render_starter_config
 from gpuvet.doctor.baseline import filter_findings, load_baseline_keys, save_baseline
 from gpuvet.doctor.catalog import get_rule, list_rules
@@ -40,6 +41,7 @@ from gpuvet.env_sanitizer import (
 from gpuvet.env_scanner import scan_env_matrix
 from gpuvet.exporters import write_junit_xml, write_sarif
 from gpuvet.fingerprint import collect_fingerprint, render_html, render_json, render_markdown
+from gpuvet.health_score import compute_health_score
 from gpuvet.lockfile import DEFAULT_LOCKFILE_PATH, verify_lockfile, write_lockfile
 from gpuvet.monitor import (
     check_multi_gpu_consistency,
@@ -746,6 +748,39 @@ def _cmd_install_cmd(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_score(args: argparse.Namespace) -> int:
+    fp = collect_fingerprint(check_nvcc=args.check_nvcc, target_python=args.python)
+    rep = compute_health_score(fp.findings)
+    if args.json:
+        print(
+            json.dumps(
+                {
+                    "score": rep.score,
+                    "grade": rep.grade,
+                    "error_count": rep.error_count,
+                    "warn_count": rep.warn_count,
+                    "info_count": rep.info_count,
+                    "deductions": rep.deductions,
+                    "top_action": rep.top_action,
+                },
+                indent=2,
+            )
+        )
+    else:
+        print(
+            f"GPU Environment Health: {rep.score}/100 (Grade {rep.grade}) — "
+            f"{rep.error_count} error(s), {rep.warn_count} warn(s), {rep.info_count} info"
+        )
+        if rep.top_action:
+            print(f"Top action: {rep.top_action}")
+    return 1 if rep.error_count > 0 else 0
+
+
+def _cmd_completion(args: argparse.Namespace) -> int:
+    print(generate_completion(args.shell), end="")
+    return 0
+
+
 def _cmd_ui(args: argparse.Namespace) -> int:
     return launch_ui(
         host=args.host,
@@ -1057,6 +1092,22 @@ def build_parser() -> argparse.ArgumentParser:
     p_inst.add_argument("--include-audio", action="store_true", help="Include torchaudio.")
     p_inst.add_argument("--json", action="store_true")
     p_inst.set_defaults(func=_cmd_install_cmd)
+
+    p_score = sub.add_parser(
+        "score",
+        help="Compute a composite 0-100 GPU environment health score and grade.",
+    )
+    p_score.add_argument("--python", default=None, help="Target Python executable or venv root.")
+    p_score.add_argument("--check-nvcc", action="store_true")
+    p_score.add_argument("--json", action="store_true")
+    p_score.set_defaults(func=_cmd_score)
+
+    p_comp = sub.add_parser(
+        "completion",
+        help="Emit shell tab-completion script (bash, zsh, or powershell).",
+    )
+    p_comp.add_argument("shell", choices=("bash", "zsh", "powershell"))
+    p_comp.set_defaults(func=_cmd_completion)
 
     p_ui = sub.add_parser(
         "ui",
