@@ -1,6 +1,6 @@
 """gpuvet: Local GPU environment doctor, snapshot/diff debugger, self-healer, and pytest guard."""
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 
 from gpuvet.bench_bandwidth import (  # noqa: E402
     BandwidthScore,
@@ -8,8 +8,14 @@ from gpuvet.bench_bandwidth import (  # noqa: E402
     lookup_rated_vram_bandwidth,
     theoretical_pcie_bandwidth_gbps,
 )
+from gpuvet.ci_templates import SUPPORTED_TEMPLATES, render_ci_template  # noqa: E402
 from gpuvet.completions import DEFAULT_SUBCOMMANDS, generate_completion  # noqa: E402
 from gpuvet.config import ConfigValidationError, GPUVetConfig, load_config  # noqa: E402
+from gpuvet.distributed_audit import (  # noqa: E402
+    DistributedAuditReport,
+    audit_distributed_readiness,
+    parse_nvlink_from_topo,
+)
 from gpuvet.doctor.baseline import (  # noqa: E402
     BaselineComparison,
     filter_findings,
@@ -31,6 +37,12 @@ from gpuvet.env_sanitizer import SanitizedEnvPlan, build_sanitized_env  # noqa: 
 from gpuvet.env_scanner import EnvMatrixReport, VenvGPUSummary, scan_env_matrix  # noqa: E402
 from gpuvet.health_score import HealthScoreReport, compute_health_score  # noqa: E402
 from gpuvet.lockfile import LockVerifyReport, verify_lockfile, write_lockfile  # noqa: E402
+from gpuvet.power_advisor import (  # noqa: E402
+    GPUPowerSnapshot,
+    PowerProfileReport,
+    evaluate_power_profile,
+    probe_power_snapshots,
+)
 from gpuvet.precision_audit import PrecisionSupportReport, audit_precision_support  # noqa: E402
 from gpuvet.pytest_plugin.determinism import (  # noqa: E402
     DeterminismCheckReport,
@@ -52,22 +64,27 @@ __all__ = [
     "BundleManifest",
     "ConfigValidationError",
     "DeterminismCheckReport",
+    "DistributedAuditReport",
     "EnvMatrixReport",
     "GPUHardwareHealth",
     "DEFAULT_SUBCOMMANDS",
+    "GPUPowerSnapshot",
     "GPUVetConfig",
     "HealthScoreReport",
     "InstallRecommendation",
     "LockVerifyReport",
+    "PowerProfileReport",
     "PrecisionSupportReport",
     "RecoveryEvent",
     "RuleSpec",
     "RuntimeHealReport",
+    "SUPPORTED_TEMPLATES",
     "SanitizedEnvPlan",
     "VRAMEstimate",
     "VenvGPUSummary",
     "__version__",
     "audit_determinism_env",
+    "audit_distributed_readiness",
     "audit_precision_support",
     "build_sanitized_env",
     "compute_health_score",
@@ -76,6 +93,7 @@ __all__ = [
     "evaluate_bandwidth",
     "evaluate_hardware_health",
     "evaluate_ml_compatibility",
+    "evaluate_power_profile",
     "filter_findings",
     "format_vram_leak_message",
     "generate_completion",
@@ -84,8 +102,11 @@ __all__ = [
     "load_baseline_keys",
     "load_config",
     "lookup_rated_vram_bandwidth",
+    "parse_nvlink_from_topo",
     "probe_hardware_health",
+    "probe_power_snapshots",
     "recommend_torch_install",
+    "render_ci_template",
     "run_with_self_heal",
     "save_baseline",
     "scan_env_matrix",

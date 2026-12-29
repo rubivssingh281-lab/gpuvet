@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.1.0 — 2026-12-29
+
+- **GPU Power & Laptop TGP Advisor (`gpuvet power`, `GET /api/power`, `gpuvet.power_advisor`):** Queries live `nvidia-smi` wattage, active/max power limits, temperature, `hw_thermal_slowdown`, and `sw_power_cap` to catch Quiet/Battery mode TGP caps and thermal throttling.
+- **Distributed Training Readiness Auditor (`gpuvet dist-audit`, `gpuvet.distributed_audit`):** Inspects `nvidia-smi topo -m` for NVLink vs PCIe links, detects Windows NCCL limitations, heterogeneous GPUs, and `CUDA_VISIBLE_DEVICES`/`NCCL_*` misconfigurations, and emits ready-to-run `torchrun` hints.
+- **CI/CD Scaffolding (`gpuvet ci-template`, `gpuvet.ci_templates`):** Generates drop-in GitHub Actions GPU-health workflows (with SARIF upload, baseline gating, and lockfile verification) and CUDA Dockerfile `HEALTHCHECK` snippets.
+
 ## v1.0.0 — 2026-12-28
 
 - **Stable 1.0 Release (`Development Status :: 5 - Production/Stable`):** Zero third-party core runtime dependencies, 107 unit tests, strict cross-platform `mypy` (`win32` + `linux`), and green CI across Windows/Ubuntu × Python 3.11/3.12.
