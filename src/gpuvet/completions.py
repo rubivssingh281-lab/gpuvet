@@ -28,6 +28,9 @@ DEFAULT_SUBCOMMANDS: tuple[str, ...] = (
     "explain",
     "install-cmd",
     "score",
+    "power",
+    "dist-audit",
+    "ci-template",
     "completion",
     "ui",
 )

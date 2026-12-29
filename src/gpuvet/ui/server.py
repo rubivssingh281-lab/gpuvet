@@ -37,6 +37,7 @@ from gpuvet.monitor import (
     probe_vram_contention,
     sample_thermal_headroom,
 )
+from gpuvet.power_advisor import evaluate_power_profile, probe_power_snapshots
 from gpuvet.precision_audit import audit_precision_support
 from gpuvet.process_guard import (
     inspect_gpu_processes,
@@ -303,6 +304,17 @@ class _GPUVetRequestHandler(BaseHTTPRequestHandler):
                     "info_count": score_rep.info_count,
                     "deductions": score_rep.deductions,
                     "top_action": score_rep.top_action,
+                }
+            )
+            return
+
+        if path == "/api/power":
+            power_rep = evaluate_power_profile(probe_power_snapshots(runner=self.server.runner))
+            self._send_json(
+                {
+                    "verdict": power_rep.verdict,
+                    "advisories": power_rep.advisories,
+                    "snapshots": [asdict(s) for s in power_rep.snapshots],
                 }
             )
             return

@@ -9,6 +9,7 @@ from pathlib import Path
 
 from gpuvet import __version__
 from gpuvet.backends import detect_hardware
+from gpuvet.backends.base import default_command_runner
 from gpuvet.badge import write_badge_json
 from gpuvet.bench import run_benchmark
 from gpuvet.bench_bandwidth import evaluate_bandwidth
@@ -19,8 +20,10 @@ from gpuvet.bench_history import (
     record_bench_run,
 )
 from gpuvet.bench_suite import run_hardware_suite
+from gpuvet.ci_templates import SUPPORTED_TEMPLATES, render_ci_template
 from gpuvet.completions import generate_completion
 from gpuvet.config import ConfigValidationError, load_config, render_starter_config
+from gpuvet.distributed_audit import audit_distributed_readiness
 from gpuvet.doctor.baseline import filter_findings, load_baseline_keys, save_baseline
 from gpuvet.doctor.catalog import get_rule, list_rules
 from gpuvet.doctor.hardware_health import evaluate_hardware_health, probe_hardware_health
@@ -48,6 +51,7 @@ from gpuvet.monitor import (
     probe_vram_contention,
     sample_thermal_headroom,
 )
+from gpuvet.power_advisor import evaluate_power_profile, probe_power_snapshots
 from gpuvet.precision_audit import audit_precision_support
 from gpuvet.precommit import run_precommit_checks
 from gpuvet.process_guard import (
@@ -781,6 +785,97 @@ def _cmd_completion(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_power(args: argparse.Namespace) -> int:
+    snaps = probe_power_snapshots()
+    report = evaluate_power_profile(snaps)
+    if args.json:
+        print(
+            json.dumps(
+                {
+                    "verdict": report.verdict,
+                    "advisories": report.advisories,
+                    "snapshots": [
+                        {
+                            "index": s.index,
+                            "name": s.name,
+                            "power_draw_w": s.power_draw_w,
+                            "power_limit_w": s.power_limit_w,
+                            "max_limit_w": s.max_limit_w,
+                            "temperature_c": s.temperature_c,
+                            "hw_thermal_slowdown": s.hw_thermal_slowdown,
+                            "sw_power_cap": s.sw_power_cap,
+                        }
+                        for s in report.snapshots
+                    ],
+                },
+                indent=2,
+            )
+        )
+    else:
+        print(f"Power Profile Verdict: {report.verdict.upper()}")
+        for s in report.snapshots:
+            print(
+                f"  GPU {s.index} ({s.name}): {s.power_draw_w or 'N/A'}W / "
+                f"limit {s.power_limit_w or 'N/A'}W (max {s.max_limit_w or 'N/A'}W) · "
+                f"{s.temperature_c or 'N/A'}°C"
+            )
+        for adv in report.advisories:
+            print(f"  - {adv}")
+    return 1 if report.verdict == "throttled" else 0
+
+
+def _cmd_dist_audit(args: argparse.Namespace) -> int:
+    hw = detect_hardware()
+    topo_out = ""
+    if hw.backend == "cuda" and len(hw.devices) > 1:
+        rc, out, _ = default_command_runner(["nvidia-smi", "topo", "-m"])
+        if rc == 0:
+            topo_out = out
+    rep = audit_distributed_readiness(hw.devices, topo_output=topo_out)
+    if args.json:
+        print(
+            json.dumps(
+                {
+                    "gpu_count": rep.gpu_count,
+                    "recommended_backend": rep.recommended_backend,
+                    "nvlink_detected": rep.nvlink_detected,
+                    "warnings": rep.warnings,
+                    "recommended_env": rep.recommended_env,
+                    "torchrun_hint": rep.torchrun_hint,
+                },
+                indent=2,
+            )
+        )
+    else:
+        print(
+            f"Distributed Readiness: {rep.gpu_count} GPU(s) | "
+            f"backend={rep.recommended_backend} | nvlink={rep.nvlink_detected}"
+        )
+        print(f"  torchrun: {rep.torchrun_hint}")
+        for k, v in rep.recommended_env.items():
+            print(f"  env: {k}={v}")
+        for w in rep.warnings:
+            print(f"  [WARN] {w}")
+    return 0
+
+
+def _cmd_ci_template(args: argparse.Namespace) -> int:
+    content = render_ci_template(
+        args.kind,
+        python_version=args.python_version,
+        runner=args.runner,
+        base_image=args.base_image,
+    )
+    if args.output:
+        out_path = Path(args.output)
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(content, encoding="utf-8")
+        print(f"Wrote {args.kind} template to {out_path}")
+    else:
+        print(content, end="")
+    return 0
+
+
 def _cmd_ui(args: argparse.Namespace) -> int:
     return launch_ui(
         host=args.host,
@@ -1108,6 +1203,31 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_comp.add_argument("shell", choices=("bash", "zsh", "powershell"))
     p_comp.set_defaults(func=_cmd_completion)
+
+    p_pow = sub.add_parser(
+        "power",
+        help="Inspect GPU power draw, laptop TGP caps, and thermal/power throttling.",
+    )
+    p_pow.add_argument("--json", action="store_true")
+    p_pow.set_defaults(func=_cmd_power)
+
+    p_dist = sub.add_parser(
+        "dist-audit",
+        help="Audit multi-GPU NCCL / DDP topology, NVLink, and env readiness.",
+    )
+    p_dist.add_argument("--json", action="store_true")
+    p_dist.set_defaults(func=_cmd_dist_audit)
+
+    p_ci = sub.add_parser(
+        "ci-template",
+        help="Generate a GitHub Actions GPU-check workflow or CUDA Dockerfile healthcheck.",
+    )
+    p_ci.add_argument("kind", choices=SUPPORTED_TEMPLATES)
+    p_ci.add_argument("--output", "-o", default=None, help="Optional file path to write.")
+    p_ci.add_argument("--python-version", default="3.12")
+    p_ci.add_argument("--runner", default="self-hosted")
+    p_ci.add_argument("--base-image", default="nvidia/cuda:12.8.0-runtime-ubuntu22.04")
+    p_ci.set_defaults(func=_cmd_ci_template)
 
     p_ui = sub.add_parser(
         "ui",
