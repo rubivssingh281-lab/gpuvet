@@ -30,7 +30,7 @@
 - Concurrent wattage-sampled FLOPS/W benchmarks plus Heavy AI/ML & Heavy Gaming hardware suites with JSONL regression detection.
 - Offline VRAM & model-fit calculator for LLMs and diffusion workloads.
 - Zombie GPU worker detector, AI cache footprint scanner, and safe manual PID termination.
-- Power/TGP throttling advisor (`power_advisor.py`), multi-GPU NCCL/DDP readiness auditor (`distributed_audit.py`), and CI/CD workflow/Dockerfile generator (`ci_templates.py`).
+- Power/TGP throttling advisor (`power_advisor.py`), multi-GPU NCCL/DDP readiness auditor (`distributed_audit.py`), CI/CD workflow/Dockerfile generator (`ci_templates.py`), read-only AI cache auditor (`cache_audit.py`), batch planner (`batch_planner.py`), and CSV/Markdown table exporters (`report_export.py`).
 
 ## 6. Interfaces (`gpuvet.cli`, `gpuvet.ui`)
 - Standard-library `argparse` CLI (`gpuvet ...`) with native `bash`/`zsh`/`powershell` completions (`completions.py`) and composite `0–100` health scoring (`health_score.py`).

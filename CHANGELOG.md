@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.2.0 — 2026-12-30
+
+- **AI/ML Cache Footprint Auditor (`gpuvet cache-audit`, `GET /api/caches`, `gpuvet.cache_audit`):** Read-only size and file-count audit for `HF_HOME`, `TORCH_HOME`, `TRITON_CACHE_DIR`, and `~/.nv/ComputeCache` with non-destructive cleanup hints.
+- **Windows TDR & HAGS Display Advisor (`gpuvet.doctor.win_display`):** Pure-Python evaluator flagging short `TdrDelay` (`< 8s`) timeouts, `TdrLevel=0`, and HAGS scheduling trade-offs with safe registry command hints.
+- **Batch-Size & Grad-Accum Planner (`gpuvet batch-plan`, `gpuvet.batch_planner`):** Computes the largest safe power-of-two `micro_batch_size` and matching `grad_accum_steps` fitting inside a GPU VRAM budget with safety headroom.
+- **CSV & Markdown Table Exporters (`gpuvet export`, `gpuvet.report_export`):** Exports diagnostic findings as RFC-4180 CSV or GitHub-Flavored Markdown tables for PR comments and spreadsheets.
+
 ## v1.1.0 — 2026-12-29
 
 - **GPU Power & Laptop TGP Advisor (`gpuvet power`, `GET /api/power`, `gpuvet.power_advisor`):** Queries live `nvidia-smi` wattage, active/max power limits, temperature, `hw_thermal_slowdown`, and `sw_power_cap` to catch Quiet/Battery mode TGP caps and thermal throttling.
