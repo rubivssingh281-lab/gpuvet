@@ -31,6 +31,9 @@ DEFAULT_SUBCOMMANDS: tuple[str, ...] = (
     "power",
     "dist-audit",
     "ci-template",
+    "cache-audit",
+    "batch-plan",
+    "export",
     "completion",
     "ui",
 )

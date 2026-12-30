@@ -11,6 +11,7 @@ from gpuvet import __version__
 from gpuvet.backends import detect_hardware
 from gpuvet.backends.base import default_command_runner
 from gpuvet.badge import write_badge_json
+from gpuvet.batch_planner import plan_batch_size
 from gpuvet.bench import run_benchmark
 from gpuvet.bench_bandwidth import evaluate_bandwidth
 from gpuvet.bench_history import (
@@ -20,6 +21,7 @@ from gpuvet.bench_history import (
     record_bench_run,
 )
 from gpuvet.bench_suite import run_hardware_suite
+from gpuvet.cache_audit import audit_ai_caches
 from gpuvet.ci_templates import SUPPORTED_TEMPLATES, render_ci_template
 from gpuvet.completions import generate_completion
 from gpuvet.config import ConfigValidationError, load_config, render_starter_config
@@ -59,6 +61,7 @@ from gpuvet.process_guard import (
     scan_gpu_caches,
     terminate_gpu_process,
 )
+from gpuvet.report_export import export_findings
 from gpuvet.snapshot import (
     DEFAULT_SNAPSHOT_DIR,
     diff_fingerprints,
@@ -876,6 +879,77 @@ def _cmd_ci_template(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_cache_audit(args: argparse.Namespace) -> int:
+    rep = audit_ai_caches()
+    if args.json:
+        print(
+            json.dumps(
+                {
+                    "total_mb": rep.total_mb,
+                    "cleanup_hints": rep.cleanup_hints,
+                    "entries": [
+                        {
+                            "name": e.name,
+                            "path": e.path,
+                            "exists": e.exists,
+                            "size_mb": e.size_mb,
+                            "file_count": e.file_count,
+                        }
+                        for e in rep.entries
+                    ],
+                },
+                indent=2,
+            )
+        )
+    else:
+        print(f"AI/ML Cache Footprint (read-only): {rep.total_mb:.1f} MiB total")
+        for e in rep.entries:
+            status = f"{e.size_mb:.1f} MiB ({e.file_count} files)" if e.exists else "not present"
+            print(f"  {e.name:14} {status} — {e.path}")
+        for hint in rep.cleanup_hints:
+            print(f"  [HINT] {hint}")
+    return 0
+
+
+def _cmd_batch_plan(args: argparse.Namespace) -> int:
+    plan = plan_batch_size(
+        vram_total_mb=args.vram_mb,
+        static_memory_mb=args.static_mb,
+        per_sample_mb=args.per_sample_mb,
+        target_effective_batch=args.effective_batch,
+        headroom_pct=args.headroom_pct,
+    )
+    if args.json:
+        print(
+            json.dumps(
+                {
+                    "fits": plan.fits,
+                    "micro_batch_size": plan.micro_batch_size,
+                    "grad_accum_steps": plan.grad_accum_steps,
+                    "effective_batch_size": plan.effective_batch_size,
+                    "estimated_peak_mb": plan.estimated_peak_mb,
+                    "usable_vram_mb": plan.usable_vram_mb,
+                    "note": plan.note,
+                },
+                indent=2,
+            )
+        )
+    else:
+        print(plan.note)
+    return 0 if plan.fits else 1
+
+
+def _cmd_export(args: argparse.Namespace) -> int:
+    fp = collect_fingerprint(check_nvcc=args.check_nvcc, target_python=args.python)
+    out_path = Path(args.output) if args.output else None
+    rendered = export_findings(fp.findings, fmt=args.format, output_path=out_path)
+    if out_path is not None:
+        print(f"Exported {args.format} diagnostics to {out_path}")
+    else:
+        print(rendered, end="")
+    return 0
+
+
 def _cmd_ui(args: argparse.Namespace) -> int:
     return launch_ui(
         host=args.host,
@@ -1228,6 +1302,35 @@ def build_parser() -> argparse.ArgumentParser:
     p_ci.add_argument("--runner", default="self-hosted")
     p_ci.add_argument("--base-image", default="nvidia/cuda:12.8.0-runtime-ubuntu22.04")
     p_ci.set_defaults(func=_cmd_ci_template)
+
+    p_cache = sub.add_parser(
+        "cache-audit",
+        help="Read-only size audit of Hugging Face, PyTorch, Triton, and CUDA caches.",
+    )
+    p_cache.add_argument("--json", action="store_true")
+    p_cache.set_defaults(func=_cmd_cache_audit)
+
+    p_bp = sub.add_parser(
+        "batch-plan",
+        help="Compute largest safe power-of-two micro-batch and grad_accum_steps.",
+    )
+    p_bp.add_argument("--vram-mb", type=float, required=True, help="Total GPU VRAM in MiB.")
+    p_bp.add_argument("--static-mb", type=float, required=True, help="Model/optimizer VRAM MiB.")
+    p_bp.add_argument("--per-sample-mb", type=float, required=True, help="VRAM per sample MiB.")
+    p_bp.add_argument("--effective-batch", type=int, default=32)
+    p_bp.add_argument("--headroom-pct", type=float, default=12.0)
+    p_bp.add_argument("--json", action="store_true")
+    p_bp.set_defaults(func=_cmd_batch_plan)
+
+    p_exp = sub.add_parser(
+        "export",
+        help="Export diagnostic findings as CSV or GitHub-Flavored Markdown table.",
+    )
+    p_exp.add_argument("--format", choices=("csv", "markdown"), default="markdown")
+    p_exp.add_argument("--output", "-o", default=None)
+    p_exp.add_argument("--python", default=None)
+    p_exp.add_argument("--check-nvcc", action="store_true")
+    p_exp.set_defaults(func=_cmd_export)
 
     p_ui = sub.add_parser(
         "ui",

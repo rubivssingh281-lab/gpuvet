@@ -20,6 +20,7 @@ from gpuvet.bench import run_benchmark
 from gpuvet.bench_history import compare_bench_runs, load_bench_history, record_bench_run
 from gpuvet.bench_suite import BenchProfile, run_hardware_suite
 from gpuvet.budget import BudgetConfigError, load_budget_config
+from gpuvet.cache_audit import audit_ai_caches
 from gpuvet.doctor.healer import (
     execute_self_heal,
     load_heal_history,
@@ -315,6 +316,26 @@ class _GPUVetRequestHandler(BaseHTTPRequestHandler):
                     "verdict": power_rep.verdict,
                     "advisories": power_rep.advisories,
                     "snapshots": [asdict(s) for s in power_rep.snapshots],
+                }
+            )
+            return
+
+        if path == "/api/caches":
+            audit_rep = audit_ai_caches()
+            self._send_json(
+                {
+                    "total_mb": audit_rep.total_mb,
+                    "cleanup_hints": audit_rep.cleanup_hints,
+                    "entries": [
+                        {
+                            "name": e.name,
+                            "path": e.path,
+                            "exists": e.exists,
+                            "size_mb": e.size_mb,
+                            "file_count": e.file_count,
+                        }
+                        for e in audit_rep.entries
+                    ],
                 }
             )
             return
