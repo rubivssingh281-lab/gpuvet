@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.3.0 — 2026-12-31
+
+- **Environment Drift Diff Formatter (`gpuvet.diff_report`):** Compares two `Fingerprint` snapshots across driver version, CUDA/PyTorch wheels, GPU topology, health score delta, and newly introduced or resolved findings with GitHub-Flavored Markdown output.
+- **LLM KV-Cache & Context-Length Planner (`gpuvet kv-cache`, `gpuvet.kv_cache`):** Computes per-token and total KV-cache VRAM growth for GQA/MQA transformer architectures (FP16/BF16/FP8/INT8/INT4) and reports the maximum safe context length inside a target VRAM budget.
+- **ONNX Runtime & TensorRT Execution Provider Checker (`gpuvet.doctor.ep_check`, `GPUVET020`–`GPUVET021`):** Detects CPU-only `onnxruntime` installed alongside an NVIDIA GPU (`GPUVET020`) and `tensorrt` / `onnxruntime-gpu` CUDA major-version mismatches (`GPUVET021`), registered in the offline rule catalog and fingerprint evaluator.
+- **Prometheus Metrics Exporter (`gpuvet metrics`, `GET /metrics`, `gpuvet.metrics_export`):** Exports GPU health score, diagnostic finding counts, VRAM usage, temperature, and power draw in standard Prometheus text exposition format (`text/plain; version=0.0.4`) for CLI textfile collectors and live scraping from `gpuvet ui`.
+
 ## v1.2.0 — 2026-12-30
 
 - **AI/ML Cache Footprint Auditor (`gpuvet cache-audit`, `GET /api/caches`, `gpuvet.cache_audit`):** Read-only size and file-count audit for `HF_HOME`, `TORCH_HOME`, `TRITON_CACHE_DIR`, and `~/.nv/ComputeCache` with non-destructive cleanup hints.

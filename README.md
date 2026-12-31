@@ -109,7 +109,7 @@ def test_model_step():
 ```yaml
 repos:
   - repo: https://github.com/rubivssingh281-lab/gpuvet
-    rev: v1.2.0
+    rev: v1.3.0
     hooks:
       - id: gpuvet-env-check
 ```
@@ -128,4 +128,19 @@ uv run gpuvet init --pyproject
 uv run gpuvet baseline save --python C:\ai-env\Scripts\python.exe
 uv run gpuvet baseline compare --python C:\ai-env\Scripts\python.exe
 uv run gpuvet doctor --baseline .gpuvet/baseline.json --ignore GPUVET016
+```
+
+### v1.3.0 Commands (KV-Cache Planning, ONNX/TensorRT Checks & Prometheus Metrics)
+
+```powershell
+# Estimate LLM KV-cache VRAM growth and max safe context length on an 8 GB GPU
+uv run gpuvet kv-cache --layers 32 --kv-heads 8 --head-dim 128 --context 8192 --dtype fp16 --vram-gb 8 --weights-gb 4.5
+
+# Emit Prometheus textfile metrics to stdout or a node_exporter textfile collector
+uv run gpuvet metrics --python C:\ai-env\Scripts\python.exe
+uv run gpuvet metrics --out C:\metrics\gpuvet.prom
+
+# Inspect newly registered ONNX Runtime & TensorRT rules offline
+uv run gpuvet explain GPUVET020
+uv run gpuvet explain GPUVET021
 ```

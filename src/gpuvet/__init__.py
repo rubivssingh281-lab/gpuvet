@@ -1,6 +1,6 @@
 """gpuvet: Local GPU environment doctor, snapshot/diff debugger, self-healer, and pytest guard."""
 
-__version__ = "1.2.0"
+__version__ = "1.3.0"
 
 from gpuvet.batch_planner import BatchPlan, plan_batch_size  # noqa: E402
 from gpuvet.bench_bandwidth import (  # noqa: E402
@@ -13,6 +13,11 @@ from gpuvet.cache_audit import CacheAuditReport, CacheEntry, audit_ai_caches  # 
 from gpuvet.ci_templates import SUPPORTED_TEMPLATES, render_ci_template  # noqa: E402
 from gpuvet.completions import DEFAULT_SUBCOMMANDS, generate_completion  # noqa: E402
 from gpuvet.config import ConfigValidationError, GPUVetConfig, load_config  # noqa: E402
+from gpuvet.diff_report import (  # noqa: E402
+    EnvDriftSummary,
+    format_drift_markdown,
+    summarize_env_drift,
+)
 from gpuvet.distributed_audit import (  # noqa: E402
     DistributedAuditReport,
     audit_distributed_readiness,
@@ -25,6 +30,7 @@ from gpuvet.doctor.baseline import (  # noqa: E402
     save_baseline,
 )
 from gpuvet.doctor.catalog import RuleSpec, get_rule, list_rules  # noqa: E402
+from gpuvet.doctor.ep_check import evaluate_execution_providers  # noqa: E402
 from gpuvet.doctor.hardware_health import (  # noqa: E402
     GPUHardwareHealth,
     evaluate_hardware_health,
@@ -43,7 +49,9 @@ from gpuvet.doctor.win_display import (  # noqa: E402
 from gpuvet.env_sanitizer import SanitizedEnvPlan, build_sanitized_env  # noqa: E402
 from gpuvet.env_scanner import EnvMatrixReport, VenvGPUSummary, scan_env_matrix  # noqa: E402
 from gpuvet.health_score import HealthScoreReport, compute_health_score  # noqa: E402
+from gpuvet.kv_cache import KVCacheEstimate, estimate_kv_cache  # noqa: E402
 from gpuvet.lockfile import LockVerifyReport, verify_lockfile, write_lockfile  # noqa: E402
+from gpuvet.metrics_export import render_prometheus_metrics  # noqa: E402
 from gpuvet.power_advisor import (  # noqa: E402
     GPUPowerSnapshot,
     PowerProfileReport,
@@ -72,21 +80,23 @@ from gpuvet.vram_estimator import VRAMEstimate, estimate_vram  # noqa: E402
 
 __all__ = [
     "BandwidthScore",
-    "BatchPlan",
     "BaselineComparison",
+    "BatchPlan",
     "BundleManifest",
     "CacheAuditReport",
     "CacheEntry",
     "ConfigValidationError",
+    "DEFAULT_SUBCOMMANDS",
     "DeterminismCheckReport",
     "DistributedAuditReport",
+    "EnvDriftSummary",
     "EnvMatrixReport",
     "GPUHardwareHealth",
-    "DEFAULT_SUBCOMMANDS",
     "GPUPowerSnapshot",
     "GPUVetConfig",
     "HealthScoreReport",
     "InstallRecommendation",
+    "KVCacheEstimate",
     "LockVerifyReport",
     "PowerProfileReport",
     "PrecisionSupportReport",
@@ -97,6 +107,8 @@ __all__ = [
     "SanitizedEnvPlan",
     "VRAMEstimate",
     "VenvGPUSummary",
+    "WindowsDisplayConfig",
+    "WindowsDisplayReport",
     "__version__",
     "audit_ai_caches",
     "audit_determinism_env",
@@ -105,14 +117,17 @@ __all__ = [
     "build_sanitized_env",
     "compute_health_score",
     "create_support_bundle",
+    "estimate_kv_cache",
     "estimate_vram",
-    "evaluate_windows_display",
-    "export_findings",
     "evaluate_bandwidth",
+    "evaluate_execution_providers",
     "evaluate_hardware_health",
     "evaluate_ml_compatibility",
     "evaluate_power_profile",
+    "evaluate_windows_display",
+    "export_findings",
     "filter_findings",
+    "format_drift_markdown",
     "format_findings_csv",
     "format_findings_markdown_table",
     "format_vram_leak_message",
@@ -123,18 +138,18 @@ __all__ = [
     "load_config",
     "lookup_rated_vram_bandwidth",
     "parse_nvlink_from_topo",
-    "probe_hardware_health",
     "plan_batch_size",
+    "probe_hardware_health",
     "probe_power_snapshots",
     "recommend_torch_install",
     "render_ci_template",
+    "render_prometheus_metrics",
     "run_with_self_heal",
     "save_baseline",
     "scan_env_matrix",
     "self_heal",
+    "summarize_env_drift",
     "theoretical_pcie_bandwidth_gbps",
     "verify_lockfile",
-    "WindowsDisplayConfig",
-    "WindowsDisplayReport",
     "write_lockfile",
 ]
