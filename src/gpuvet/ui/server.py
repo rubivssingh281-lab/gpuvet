@@ -32,6 +32,7 @@ from gpuvet.env_sanitizer import build_sanitized_env, render_launcher_script
 from gpuvet.fingerprint import collect_fingerprint, render_html, render_json, render_markdown
 from gpuvet.health_score import compute_health_score
 from gpuvet.lockfile import verify_lockfile, write_lockfile
+from gpuvet.metrics_export import render_prometheus_metrics
 from gpuvet.models import DiagnosticFinding
 from gpuvet.monitor import (
     check_multi_gpu_consistency,
@@ -338,6 +339,17 @@ class _GPUVetRequestHandler(BaseHTTPRequestHandler):
                     ],
                 }
             )
+            return
+
+        if path == "/metrics":
+            target_py = qs.get("target_python", [None])[0] or self.server.default_python or None
+            fp_metrics = collect_fingerprint(runner=self.server.runner, target_python=target_py)
+            prom_bytes = render_prometheus_metrics(fp_metrics).encode("utf-8")
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
+            self.send_header("Content-Length", str(len(prom_bytes)))
+            self.end_headers()
+            self.wfile.write(prom_bytes)
             return
 
         self._send_json({"error": f"Unknown endpoint: {path}"}, HTTPStatus.NOT_FOUND)

@@ -47,7 +47,9 @@ from gpuvet.env_scanner import scan_env_matrix
 from gpuvet.exporters import write_junit_xml, write_sarif
 from gpuvet.fingerprint import collect_fingerprint, render_html, render_json, render_markdown
 from gpuvet.health_score import compute_health_score
+from gpuvet.kv_cache import estimate_kv_cache
 from gpuvet.lockfile import DEFAULT_LOCKFILE_PATH, verify_lockfile, write_lockfile
+from gpuvet.metrics_export import render_prometheus_metrics
 from gpuvet.monitor import (
     check_multi_gpu_consistency,
     probe_vram_contention,
@@ -950,6 +952,57 @@ def _cmd_export(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_kv_cache(args: argparse.Namespace) -> int:
+    est = estimate_kv_cache(
+        layers=args.layers,
+        kv_heads=args.kv_heads,
+        head_dim=args.head_dim,
+        context_length=args.context,
+        batch_size=args.batch_size,
+        dtype=args.dtype,
+        budget_mb=args.budget_mb,
+    )
+    if args.json:
+        print(
+            json.dumps(
+                {
+                    "layers": est.layers,
+                    "kv_heads": est.kv_heads,
+                    "head_dim": est.head_dim,
+                    "context_length": est.context_length,
+                    "batch_size": est.batch_size,
+                    "dtype": est.dtype,
+                    "kv_cache_mb": est.kv_cache_mb,
+                    "kv_cache_gb": est.kv_cache_gb,
+                    "max_context_for_budget": est.max_context_for_budget,
+                },
+                indent=2,
+            )
+        )
+    else:
+        msg = (
+            f"KV Cache ({est.dtype}, ctx={est.context_length}, batch={est.batch_size}): "
+            f"{est.kv_cache_mb:.2f} MiB ({est.kv_cache_gb:.3f} GiB)"
+        )
+        if est.max_context_for_budget is not None:
+            msg += f" | max ctx for budget={est.max_context_for_budget}"
+        print(msg)
+    return 0
+
+
+def _cmd_metrics(args: argparse.Namespace) -> int:
+    fp = collect_fingerprint(check_nvcc=args.check_nvcc, target_python=args.python)
+    text = render_prometheus_metrics(fp)
+    if args.output:
+        out = Path(args.output)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(text, encoding="utf-8")
+        print(f"Wrote Prometheus metrics to {out}")
+    else:
+        print(text, end="")
+    return 0
+
+
 def _cmd_ui(args: argparse.Namespace) -> int:
     return launch_ui(
         host=args.host,
@@ -1331,6 +1384,29 @@ def build_parser() -> argparse.ArgumentParser:
     p_exp.add_argument("--python", default=None)
     p_exp.add_argument("--check-nvcc", action="store_true")
     p_exp.set_defaults(func=_cmd_export)
+
+    p_kv = sub.add_parser(
+        "kv-cache",
+        help="Calculate LLM KV-cache memory growth and max context length for a VRAM budget.",
+    )
+    p_kv.add_argument("--layers", type=int, required=True)
+    p_kv.add_argument("--kv-heads", type=int, required=True)
+    p_kv.add_argument("--head-dim", type=int, default=128)
+    p_kv.add_argument("--context", type=int, default=8192)
+    p_kv.add_argument("--batch-size", type=int, default=1)
+    p_kv.add_argument("--dtype", default="fp16")
+    p_kv.add_argument("--budget-mb", type=float, default=None)
+    p_kv.add_argument("--json", action="store_true")
+    p_kv.set_defaults(func=_cmd_kv_cache)
+
+    p_met = sub.add_parser(
+        "metrics",
+        help="Emit Prometheus textfile exposition metrics for GPU health and telemetry.",
+    )
+    p_met.add_argument("--output", "-o", default=None)
+    p_met.add_argument("--python", default=None)
+    p_met.add_argument("--check-nvcc", action="store_true")
+    p_met.set_defaults(func=_cmd_metrics)
 
     p_ui = sub.add_parser(
         "ui",
