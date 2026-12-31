@@ -17,6 +17,7 @@ from gpuvet.doctor.container_env import (
     probe_container_runtime,
 )
 from gpuvet.doctor.dll_walker import walk_native_dependencies
+from gpuvet.doctor.ep_check import evaluate_execution_providers
 from gpuvet.doctor.hardware_health import (
     evaluate_hardware_health,
     probe_hardware_health,
@@ -82,8 +83,9 @@ def collect_fingerprint(
     if container_findings:
         findings = [f for f in findings if f.code != "GPUVET000"] + container_findings
     ml_findings = evaluate_ml_compatibility(wheels, os_name=platform.system())
-    if ml_findings:
-        findings = [f for f in findings if f.code != "GPUVET000"] + ml_findings
+    ep_findings = evaluate_execution_providers(wheels, backend=hw.backend)
+    if ml_findings or ep_findings:
+        findings = [f for f in findings if f.code != "GPUVET000"] + ml_findings + ep_findings
     if hw.backend == "cuda":
         hw_findings = evaluate_hardware_health(probe_hardware_health(runner=run))
         if hw_findings:

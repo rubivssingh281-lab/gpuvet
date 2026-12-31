@@ -176,6 +176,24 @@ _RULES: tuple[RuleSpec, ...] = (
         summary="GPU-only extensions paired with CPU torch or unofficial Windows wheels.",
         remediation="Install GPU-enabled torch or verify matching Python/torch/CUDA wheel ABI.",
     ),
+    RuleSpec(
+        code="GPUVET020",
+        category="compat",
+        default_severity="error",
+        title="ONNX Runtime CPU/GPU package conflict or CPU fallback",
+        summary="Both onnxruntime and onnxruntime-gpu coexist, or CPU-only ORT is on CUDA.",
+        remediation="Uninstall onnxruntime and reinstall onnxruntime-gpu cleanly.",
+        platforms=("windows", "linux"),
+    ),
+    RuleSpec(
+        code="GPUVET021",
+        category="compat",
+        default_severity="warn",
+        title="TensorRT wheel installed without CUDA GPU backend",
+        summary="tensorrt is installed on a host where the active GPU backend is not CUDA.",
+        remediation="Remove tensorrt or run on an NVIDIA CUDA host.",
+        platforms=("windows", "linux"),
+    ),
 )
 
 _BY_CODE: dict[str, RuleSpec] = {r.code: r for r in _RULES}
