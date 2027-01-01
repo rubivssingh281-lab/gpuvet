@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.4.0 — 2027-01-01
+
+- **Compiled GPU Kernel ABI Checker (`gpuvet.doctor.kernel_abi`, `GPUVET022`–`GPUVET023`):** Pure-Python static checks for `flash-attn` on pre-Ampere (`< sm_80`) GPUs, upstream Linux `triton` on Windows (`GPUVET022`), CUDA-only kernels on non-CUDA hosts, and CUDA major-version ABI skew between `torch` and `xformers`/`flash-attn`/`bitsandbytes`/`vllm` (`GPUVET023`).
+- **LoRA / QLoRA Fine-Tuning Memory Planner (`gpuvet finetune-plan`, `GET /api/finetune-plan`, `gpuvet.finetune_planner`):** Offline breakdown of base weights, trainable adapter params, gradients, optimizer states (`adamw`, `adamw8bit`, `sgd`), and activation memory with gradient checkpointing plus OOM remediation advice.
+- **Open-Source Community & Contributor Kit:** Added GitHub YAML issue templates (`bug_report.yml`, `feature_request.yml`), PR verification template, `SECURITY.md`, `CODE_OF_CONDUCT.md`, and `ROADMAP.md` with curated Good First Issues.
+
 ## v1.3.0 — 2026-12-31
 
 - **Environment Drift Diff Formatter (`gpuvet.diff_report`):** Compares two `Fingerprint` snapshots across driver version, CUDA/PyTorch wheels, GPU topology, health score delta, and newly introduced or resolved findings with GitHub-Flavored Markdown output.

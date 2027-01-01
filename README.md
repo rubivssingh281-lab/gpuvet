@@ -3,8 +3,19 @@
 [![CI](https://github.com/rubivssingh281-lab/gpuvet/actions/workflows/ci.yml/badge.svg)](https://github.com/rubivssingh281-lab/gpuvet/actions/workflows/ci.yml)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+[![Zero Dependencies](https://img.shields.io/badge/dependencies-0%20runtime-brightgreen.svg)](pyproject.toml)
+[![Release](https://img.shields.io/github/v/release/rubivssingh281-lab/gpuvet?color=orange)](https://github.com/rubivssingh281-lab/gpuvet/releases)
 
 **Local GPU environment doctor, snapshot/diff debugger, transactional self-healer, FLOPS/Watt micro-benchmark, and `pytest` runtime guard** — zero third-party core dependencies, built for NVIDIA CUDA, AMD ROCm 6/7, and Apple MPS.
+
+## Why `gpuvet`?
+
+| Pain Point | Manual Debugging | With `gpuvet` |
+|---|---|---|
+| `WinError 126` / `libcudart.so` crash | Trial-and-error `pip reinstall` | Static PE/`ldd` binary walker pinpoints missing or shadowed DLLs without importing `torch` |
+| Blackwell `sm_120` / CUDA ABI skew | Cryptic runtime kernel failures | Offline rules (`GPUVET001`–`GPUVET023`) catch `torch`, `xformers`, `flash-attn`, `triton`, and ORT/TRT mismatches |
+| OOM during QLoRA or long-context LLM | Guessing batch size & context | `gpuvet finetune-plan`, `kv-cache`, and `batch-plan` compute exact VRAM headroom offline |
+| Flaky GPU CI tests & VRAM leaks | Silent CPU fallback or OOM in CI | `pytest` plugin (`gpu-budget.toml`) + SARIF 2.1.0, JUnit XML, and Prometheus `/metrics` |
 
 ## What `gpuvet` Solves
 
@@ -109,7 +120,7 @@ def test_model_step():
 ```yaml
 repos:
   - repo: https://github.com/rubivssingh281-lab/gpuvet
-    rev: v1.3.0
+    rev: v1.4.0
     hooks:
       - id: gpuvet-env-check
 ```
@@ -144,3 +155,29 @@ uv run gpuvet metrics --out C:\metrics\gpuvet.prom
 uv run gpuvet explain GPUVET020
 uv run gpuvet explain GPUVET021
 ```
+
+### v1.4.0 Commands (Fine-Tuning Memory Planner & Kernel ABI Checks)
+
+```powershell
+# Plan QLoRA vs Full FT VRAM breakdown on an 8 GB GPU before launching training
+uv run gpuvet finetune-plan --params-b 7 --method qlora --optimizer adamw8bit --vram-gb 8
+
+# Inspect compiled GPU kernel ABI rules offline (flash-attn, triton, xformers, bitsandbytes)
+uv run gpuvet explain GPUVET022
+uv run gpuvet explain GPUVET023
+```
+
+## Contributing & Good First Issues
+
+We welcome PRs from ML engineers, systems developers, and first-time open-source contributors!
+
+```bash
+git clone https://github.com/rubivssingh281-lab/gpuvet.git
+cd gpuvet
+uv pip install -e ".[dev]"
+PYTHONPATH=src python3 -m unittest discover -s tests -v
+```
+
+- Browse starter tasks in [ROADMAP.md](ROADMAP.md) (new GPU specs, `fish` completions, LLM presets, backend probes).
+- Read [CONTRIBUTING.md](CONTRIBUTING.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), and [SECURITY.md](SECURITY.md).
+- Star the repo if `gpuvet` saved you from a CUDA debugging rabbit hole!

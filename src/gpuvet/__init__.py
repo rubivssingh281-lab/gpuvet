@@ -1,6 +1,6 @@
 """gpuvet: Local GPU environment doctor, snapshot/diff debugger, self-healer, and pytest guard."""
 
-__version__ = "1.3.0"
+__version__ = "1.4.0"
 
 from gpuvet.batch_planner import BatchPlan, plan_batch_size  # noqa: E402
 from gpuvet.bench_bandwidth import (  # noqa: E402
@@ -40,6 +40,7 @@ from gpuvet.doctor.installer import (  # noqa: E402
     InstallRecommendation,
     recommend_torch_install,
 )
+from gpuvet.doctor.kernel_abi import evaluate_kernel_abi  # noqa: E402
 from gpuvet.doctor.ml_compat import evaluate_ml_compatibility  # noqa: E402
 from gpuvet.doctor.win_display import (  # noqa: E402
     WindowsDisplayConfig,
@@ -48,6 +49,7 @@ from gpuvet.doctor.win_display import (  # noqa: E402
 )
 from gpuvet.env_sanitizer import SanitizedEnvPlan, build_sanitized_env  # noqa: E402
 from gpuvet.env_scanner import EnvMatrixReport, VenvGPUSummary, scan_env_matrix  # noqa: E402
+from gpuvet.finetune_planner import FineTunePlan, plan_finetune_memory  # noqa: E402
 from gpuvet.health_score import HealthScoreReport, compute_health_score  # noqa: E402
 from gpuvet.kv_cache import KVCacheEstimate, estimate_kv_cache  # noqa: E402
 from gpuvet.lockfile import LockVerifyReport, verify_lockfile, write_lockfile  # noqa: E402
@@ -91,6 +93,7 @@ __all__ = [
     "DistributedAuditReport",
     "EnvDriftSummary",
     "EnvMatrixReport",
+    "FineTunePlan",
     "GPUHardwareHealth",
     "GPUPowerSnapshot",
     "GPUVetConfig",
@@ -122,6 +125,7 @@ __all__ = [
     "evaluate_bandwidth",
     "evaluate_execution_providers",
     "evaluate_hardware_health",
+    "evaluate_kernel_abi",
     "evaluate_ml_compatibility",
     "evaluate_power_profile",
     "evaluate_windows_display",
@@ -139,6 +143,7 @@ __all__ = [
     "lookup_rated_vram_bandwidth",
     "parse_nvlink_from_topo",
     "plan_batch_size",
+    "plan_finetune_memory",
     "probe_hardware_health",
     "probe_power_snapshots",
     "recommend_torch_install",

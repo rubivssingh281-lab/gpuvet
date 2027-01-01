@@ -1,0 +1,43 @@
+name: Bug Report
+description: Report a bug, false positive diagnostic, or platform issue in gpuvet
+title: "[Bug]: "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping improve **gpuvet**! Please attach a redacted `gpuvet fingerprint --format md` output whenever possible.
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Clear description of the bug or unexpected diagnostic.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Command & Steps to Reproduce
+      placeholder: |
+        gpuvet doctor --python C:\ai-env
+    validations:
+      required: true
+  - type: textarea
+    id: fingerprint
+    attributes:
+      label: gpuvet Fingerprint / Logs
+      description: Paste `gpuvet fingerprint --format md` (or error traceback).
+      render: markdown
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating System & GPU Backend
+      options:
+        - Windows 11 / NVIDIA CUDA
+        - Linux / NVIDIA CUDA
+        - WSL2 / NVIDIA CUDA
+        - Linux / AMD ROCm
+        - macOS / Apple MPS
+        - CPU-only / CI Runner
+    validations:
+      required: true

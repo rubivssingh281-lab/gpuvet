@@ -10,7 +10,7 @@
 
 ## 2. Diagnostic Engine (`gpuvet.doctor`, `gpuvet.fingerprint`, `gpuvet.exporters`)
 - **Native Binary Walker (`dll_walker.py`):** Parses Windows PE import tables and Linux `ldd` outputs *without* importing a broken `torch`, detecting missing MSVC/CUDA/cuDNN DLLs (`GPUVET006`) and `PATH` shadowing (`GPUVET007`).
-- **Rule Matrix (`rules.py`, `driver_eol.py`, `container_env.py`, `ep_check.py`):** Evaluates wheel/CUDA compatibility (`GPUVET001`–`GPUVET005`, Blackwell `sm_120` `cu128` `GPUVET008`), offline NVIDIA driver EOL (`GPUVET009`), ROCm mismatches (`GPUVET011`), WSL2/Docker GPU passthrough (`GPUVET012`–`GPUVET013`), PCIe/ReBAR/ECC hardware health (`hardware_health.py`, `GPUVET014`–`GPUVET016`), ML ecosystem ABI compatibility (`ml_compat.py`, `GPUVET017`–`GPUVET019`), ONNX Runtime & TensorRT execution provider compatibility (`ep_check.py`, `GPUVET020`–`GPUVET021`), offline rule catalog (`catalog.py`), and install recommender (`installer.py`).
+- **Rule Matrix (`rules.py`, `driver_eol.py`, `container_env.py`, `ep_check.py`):** Evaluates wheel/CUDA compatibility (`GPUVET001`–`GPUVET005`, Blackwell `sm_120` `cu128` `GPUVET008`), offline NVIDIA driver EOL (`GPUVET009`), ROCm mismatches (`GPUVET011`), WSL2/Docker GPU passthrough (`GPUVET012`–`GPUVET013`), PCIe/ReBAR/ECC hardware health (`hardware_health.py`, `GPUVET014`–`GPUVET016`), ML ecosystem ABI compatibility (`ml_compat.py`, `GPUVET017`–`GPUVET019`), ONNX Runtime & TensorRT execution provider compatibility (`ep_check.py`, `GPUVET020`–`GPUVET021`), compiled GPU kernel ABI checks (`kernel_abi.py`, `GPUVET022`–`GPUVET023`), offline rule catalog (`catalog.py`), and install recommender (`installer.py`).
 - **Cross-Venv Discovery (`env_scanner.py`):** Maps local virtual environments statically to detect wheel drift and duplicate CUDA wheel disk usage.
 - **Config, Baseline Gating & Drift Diff (`gpuvet.config`, `doctor/baseline.py`, `diff_report.py`):** Loads `[tool.gpuvet]` / `.gpuvet.toml` via stdlib `tomllib`, filters acknowledged warnings via SHA-256 fingerprinted baselines, and produces human-readable Markdown environment drift summaries across fingerprints.
 - **Exporters (`exporters.py`, `support_bundle.py`, `badge.py`, `metrics_export.py`):** Emits Markdown, JSON, HTML, shields.io badges, SARIF 2.1.0, JUnit XML, redacted ZIP support bundles, and Prometheus text exposition metrics.
@@ -28,7 +28,7 @@
 
 ## 5. Benchmarking, Planning & Process Guard (`gpuvet.bench`, `gpuvet.bench_suite`, `gpuvet.bench_history`, `gpuvet.vram_estimator`, `gpuvet.kv_cache`, `gpuvet.process_guard`)
 - Concurrent wattage-sampled FLOPS/W benchmarks plus Heavy AI/ML & Heavy Gaming hardware suites with JSONL regression detection.
-- Offline VRAM & model-fit calculator (`vram_estimator.py`) and LLM KV-cache memory growth / max safe context-length calculator (`kv_cache.py`) with GQA/MQA and FP16/BF16/FP8/INT4 cache quantization support.
+- Offline VRAM & model-fit calculator (`vram_estimator.py`) LLM KV-cache memory growth / max safe context-length calculator (`kv_cache.py`), and LoRA/QLoRA fine-tuning optimizer & checkpointing memory planner (`finetune_planner.py`).
 - Zombie GPU worker detector, AI cache footprint scanner, and safe manual PID termination.
 - Power/TGP throttling advisor (`power_advisor.py`), multi-GPU NCCL/DDP readiness auditor (`distributed_audit.py`), CI/CD workflow/Dockerfile generator (`ci_templates.py`), read-only AI cache auditor (`cache_audit.py`), batch planner (`batch_planner.py`), and CSV/Markdown table exporters (`report_export.py`).
 
