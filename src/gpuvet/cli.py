@@ -45,6 +45,7 @@ from gpuvet.env_sanitizer import (
 )
 from gpuvet.env_scanner import scan_env_matrix
 from gpuvet.exporters import write_junit_xml, write_sarif
+from gpuvet.finetune_planner import plan_finetune_memory
 from gpuvet.fingerprint import collect_fingerprint, render_html, render_json, render_markdown
 from gpuvet.health_score import compute_health_score
 from gpuvet.kv_cache import estimate_kv_cache
@@ -1003,6 +1004,34 @@ def _cmd_metrics(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_finetune_plan(args: argparse.Namespace) -> int:
+    plan = plan_finetune_memory(
+        params_b=args.params_b,
+        method=args.method,
+        optimizer=args.optimizer,
+        lora_rank=args.rank,
+        seq_len=args.seq_len,
+        micro_batch_size=args.micro_batch,
+        grad_checkpointing=not args.no_grad_checkpointing,
+        vram_gb=args.vram_gb,
+    )
+    if args.json:
+        print(json.dumps(plan.to_dict(), indent=2))
+    else:
+        status = ""
+        if plan.fits is not None:
+            status = f" | {'FITS' if plan.fits else 'OOM'} (headroom={plan.headroom_gb:+.2f} GB)"
+        print(
+            f"Fine-Tune Plan ({plan.method.upper()}, {plan.params_b}B, {plan.optimizer}): "
+            f"total={plan.total_gb:.2f} GB "
+            f"[weights={plan.weights_gb} GB, opt={plan.optimizer_gb} GB, "
+            f"act={plan.activations_gb} GB]{status}"
+        )
+        for rec in plan.recommendations:
+            print(f"  - {rec}")
+    return 0
+
+
 def _cmd_ui(args: argparse.Namespace) -> int:
     return launch_ui(
         host=args.host,
@@ -1407,6 +1436,25 @@ def build_parser() -> argparse.ArgumentParser:
     p_met.add_argument("--python", default=None)
     p_met.add_argument("--check-nvcc", action="store_true")
     p_met.set_defaults(func=_cmd_metrics)
+
+    p_ft = sub.add_parser(
+        "finetune-plan",
+        help="Plan LoRA, QLoRA, or full fine-tuning VRAM breakdown and recommendations.",
+    )
+    p_ft.add_argument("--params-b", type=float, required=True, help="Model size in billions.")
+    p_ft.add_argument("--method", choices=("full", "lora", "qlora"), default="qlora")
+    p_ft.add_argument("--optimizer", choices=("adamw", "adamw8bit", "sgd"), default="adamw8bit")
+    p_ft.add_argument("--rank", type=int, default=16, help="LoRA rank (default: 16).")
+    p_ft.add_argument("--seq-len", type=int, default=2048, help="Sequence length (default: 2048).")
+    p_ft.add_argument("--micro-batch", type=int, default=1, help="Micro-batch size (default: 1).")
+    p_ft.add_argument(
+        "--no-grad-checkpointing",
+        action="store_true",
+        help="Disable gradient checkpointing savings.",
+    )
+    p_ft.add_argument("--vram-gb", type=float, default=None, help="Target GPU VRAM in GB.")
+    p_ft.add_argument("--json", action="store_true")
+    p_ft.set_defaults(func=_cmd_finetune_plan)
 
     p_ui = sub.add_parser(
         "ui",

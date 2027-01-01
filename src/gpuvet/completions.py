@@ -36,6 +36,7 @@ DEFAULT_SUBCOMMANDS: tuple[str, ...] = (
     "export",
     "kv-cache",
     "metrics",
+    "finetune-plan",
     "completion",
     "ui",
 )

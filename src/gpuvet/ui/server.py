@@ -29,6 +29,7 @@ from gpuvet.doctor.healer import (
 from gpuvet.doctor.ml_compat import evaluate_ml_compatibility
 from gpuvet.doctor.wheels import detect_external_env_site_packages, scan_installed_wheels
 from gpuvet.env_sanitizer import build_sanitized_env, render_launcher_script
+from gpuvet.finetune_planner import plan_finetune_memory
 from gpuvet.fingerprint import collect_fingerprint, render_html, render_json, render_markdown
 from gpuvet.health_score import compute_health_score
 from gpuvet.lockfile import verify_lockfile, write_lockfile
@@ -339,6 +340,33 @@ class _GPUVetRequestHandler(BaseHTTPRequestHandler):
                     ],
                 }
             )
+            return
+
+        if path == "/api/finetune-plan":
+            try:
+                ft_params_b = float(qs.get("params_b", ["7.0"])[0])
+                ft_method = qs.get("method", ["qlora"])[0]
+                ft_opt = qs.get("optimizer", ["adamw8bit"])[0]
+                ft_rank = int(qs.get("rank", ["16"])[0])
+                ft_seq = int(qs.get("seq_len", ["2048"])[0])
+                ft_mb = int(qs.get("micro_batch", ["1"])[0])
+                ft_gc = qs.get("grad_checkpointing", ["true"])[0].lower() != "false"
+                ft_vram_raw = qs.get("vram_gb", [None])[0]
+                ft_vram = float(ft_vram_raw) if ft_vram_raw is not None else None
+                ft_plan = plan_finetune_memory(
+                    params_b=ft_params_b,
+                    method=ft_method,
+                    optimizer=ft_opt,
+                    lora_rank=ft_rank,
+                    seq_len=ft_seq,
+                    micro_batch_size=ft_mb,
+                    grad_checkpointing=ft_gc,
+                    vram_gb=ft_vram,
+                )
+            except ValueError as exc:
+                self._send_json({"error": str(exc)}, status=HTTPStatus.BAD_REQUEST)
+                return
+            self._send_json(ft_plan.to_dict())
             return
 
         if path == "/metrics":
