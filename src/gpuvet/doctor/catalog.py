@@ -194,6 +194,24 @@ _RULES: tuple[RuleSpec, ...] = (
         remediation="Remove tensorrt or run on an NVIDIA CUDA host.",
         platforms=("windows", "linux"),
     ),
+    RuleSpec(
+        code="GPUVET022",
+        category="compat",
+        default_severity="error",
+        title="Compiled GPU kernel architecture or OS incompatibility",
+        summary="flash-attn on pre-Ampere (< sm_80) GPUs or Linux-only triton on Windows.",
+        remediation="Uninstall incompatible kernel wheels or install triton-windows on Windows.",
+        platforms=("windows", "linux"),
+    ),
+    RuleSpec(
+        code="GPUVET023",
+        category="compat",
+        default_severity="error",
+        title="Compiled kernel wheel CUDA ABI mismatch with PyTorch",
+        summary="xformers, flash-attn, bitsandbytes, or vllm built for a different CUDA major ABI.",
+        remediation="Reinstall the kernel extension matching your installed PyTorch CUDA tag.",
+        platforms=("windows", "linux"),
+    ),
 )
 
 _BY_CODE: dict[str, RuleSpec] = {r.code: r for r in _RULES}
