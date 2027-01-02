@@ -212,6 +212,24 @@ _RULES: tuple[RuleSpec, ...] = (
         remediation="Reinstall the kernel extension matching your installed PyTorch CUDA tag.",
         platforms=("windows", "linux"),
     ),
+    RuleSpec(
+        code="GPUVET024",
+        category="compat",
+        default_severity="warn",
+        title="JAX CPU fallback or CUDA driver major mismatch",
+        summary="CPU-only jax installed on a CUDA host or jax-cuda12-plugin on a CUDA 11 driver.",
+        remediation='Install `pip install -U "jax[cuda12]"` or upgrade the NVIDIA driver.',
+        platforms=("windows", "linux"),
+    ),
+    RuleSpec(
+        code="GPUVET025",
+        category="compat",
+        default_severity="error",
+        title="CuPy CUDA package conflict or non-CUDA host install",
+        summary="Both cupy-cuda11x and cupy-cuda12x coexist, or CuPy CUDA wheel is on non-CUDA.",
+        remediation="Uninstall conflicting cupy-cuda* wheels and keep one CUDA tag.",
+        platforms=("windows", "linux"),
+    ),
 )
 
 _BY_CODE: dict[str, RuleSpec] = {r.code: r for r in _RULES}

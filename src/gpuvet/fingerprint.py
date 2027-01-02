@@ -12,6 +12,7 @@ from pathlib import Path
 
 from gpuvet.backends import detect_hardware
 from gpuvet.backends.base import CommandRunner, default_command_runner
+from gpuvet.doctor.alt_frameworks import evaluate_alt_frameworks
 from gpuvet.doctor.container_env import (
     evaluate_container_environment,
     probe_container_runtime,
@@ -88,12 +89,16 @@ def collect_fingerprint(
     kernel_findings = evaluate_kernel_abi(
         wheels, backend=hw.backend, devices=hw.devices, os_name=platform.system()
     )
-    if ml_findings or ep_findings or kernel_findings:
+    alt_findings = evaluate_alt_frameworks(
+        wheels, backend=hw.backend, driver_max_cuda=hw.driver_max_cuda
+    )
+    if ml_findings or ep_findings or kernel_findings or alt_findings:
         findings = (
             [f for f in findings if f.code != "GPUVET000"]
             + ml_findings
             + ep_findings
             + kernel_findings
+            + alt_findings
         )
     if hw.backend == "cuda":
         hw_findings = evaluate_hardware_health(probe_hardware_health(runner=run))
