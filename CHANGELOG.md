@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.5.0 — 2027-01-02
+
+- **GGUF / `llama.cpp` GPU Layer-Offload Calculator (`gpuvet gguf-offload`, `GET /api/gguf-offload`, `gpuvet.gguf_offload`):** Computes exact `-ngl` GPU vs CPU layer split, VRAM/RAM usage, and ready-to-run `llama-cli` hints for `Q2_K` through `F16` GGUF models.
+- **JAX & CuPy CUDA ABI Checker (`gpuvet.doctor.alt_frameworks`, `GPUVET024`–`GPUVET025`):** Detects CPU-only `jax` on CUDA hosts, `jax-cuda12-plugin` on CUDA 11 drivers, conflicting `cupy-cuda11x`/`cupy-cuda12x` installs, and CUDA CuPy on non-CUDA hosts.
+- **Intel XPU / Arc Hardware Probe (`gpuvet.backends.xpu`):** Mockable `probe_xpu` parsing `xpu-smi discovery -j` with a `sycl-ls` fallback.
+- **JSON Schema Exporter & `fish` Completions (`gpuvet schema`, `gpuvet completion fish`, `gpuvet.schemas`):** Emits Draft 2020-12 JSON Schemas for `.gpuvet.toml` and `gpuvet.lock.json` plus native `fish` shell completions.
+- **Academic & Contributor Discoverability:** Added `CITATION.cff` (GitHub "Cite this repository" widget) and `docs/SHOWCASE.md` copy-paste recipes.
+
 ## v1.4.0 — 2027-01-01
 
 - **Compiled GPU Kernel ABI Checker (`gpuvet.doctor.kernel_abi`, `GPUVET022`–`GPUVET023`):** Pure-Python static checks for `flash-attn` on pre-Ampere (`< sm_80`) GPUs, upstream Linux `triton` on Windows (`GPUVET022`), CUDA-only kernels on non-CUDA hosts, and CUDA major-version ABI skew between `torch` and `xformers`/`flash-attn`/`bitsandbytes`/`vllm` (`GPUVET023`).

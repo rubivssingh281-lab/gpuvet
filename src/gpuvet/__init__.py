@@ -1,7 +1,8 @@
 """gpuvet: Local GPU environment doctor, snapshot/diff debugger, self-healer, and pytest guard."""
 
-__version__ = "1.4.0"
+__version__ = "1.5.0"
 
+from gpuvet.backends.xpu import XpuDeviceSummary, probe_xpu  # noqa: E402
 from gpuvet.batch_planner import BatchPlan, plan_batch_size  # noqa: E402
 from gpuvet.bench_bandwidth import (  # noqa: E402
     BandwidthScore,
@@ -23,6 +24,7 @@ from gpuvet.distributed_audit import (  # noqa: E402
     audit_distributed_readiness,
     parse_nvlink_from_topo,
 )
+from gpuvet.doctor.alt_frameworks import evaluate_alt_frameworks  # noqa: E402
 from gpuvet.doctor.baseline import (  # noqa: E402
     BaselineComparison,
     filter_findings,
@@ -50,6 +52,7 @@ from gpuvet.doctor.win_display import (  # noqa: E402
 from gpuvet.env_sanitizer import SanitizedEnvPlan, build_sanitized_env  # noqa: E402
 from gpuvet.env_scanner import EnvMatrixReport, VenvGPUSummary, scan_env_matrix  # noqa: E402
 from gpuvet.finetune_planner import FineTunePlan, plan_finetune_memory  # noqa: E402
+from gpuvet.gguf_offload import GGUFOffloadPlan, plan_gguf_offload  # noqa: E402
 from gpuvet.health_score import HealthScoreReport, compute_health_score  # noqa: E402
 from gpuvet.kv_cache import KVCacheEstimate, estimate_kv_cache  # noqa: E402
 from gpuvet.lockfile import LockVerifyReport, verify_lockfile, write_lockfile  # noqa: E402
@@ -77,6 +80,11 @@ from gpuvet.runtime_heal import (  # noqa: E402
     run_with_self_heal,
     self_heal,
 )
+from gpuvet.schemas import (  # noqa: E402
+    build_config_schema,
+    build_lockfile_schema,
+    render_schema_json,
+)
 from gpuvet.support_bundle import BundleManifest, create_support_bundle  # noqa: E402
 from gpuvet.vram_estimator import VRAMEstimate, estimate_vram  # noqa: E402
 
@@ -94,6 +102,7 @@ __all__ = [
     "EnvDriftSummary",
     "EnvMatrixReport",
     "FineTunePlan",
+    "GGUFOffloadPlan",
     "GPUHardwareHealth",
     "GPUPowerSnapshot",
     "GPUVetConfig",
@@ -112,16 +121,20 @@ __all__ = [
     "VenvGPUSummary",
     "WindowsDisplayConfig",
     "WindowsDisplayReport",
+    "XpuDeviceSummary",
     "__version__",
     "audit_ai_caches",
     "audit_determinism_env",
     "audit_distributed_readiness",
     "audit_precision_support",
+    "build_config_schema",
+    "build_lockfile_schema",
     "build_sanitized_env",
     "compute_health_score",
     "create_support_bundle",
     "estimate_kv_cache",
     "estimate_vram",
+    "evaluate_alt_frameworks",
     "evaluate_bandwidth",
     "evaluate_execution_providers",
     "evaluate_hardware_health",
@@ -144,11 +157,14 @@ __all__ = [
     "parse_nvlink_from_topo",
     "plan_batch_size",
     "plan_finetune_memory",
+    "plan_gguf_offload",
     "probe_hardware_health",
     "probe_power_snapshots",
+    "probe_xpu",
     "recommend_torch_install",
     "render_ci_template",
     "render_prometheus_metrics",
+    "render_schema_json",
     "run_with_self_heal",
     "save_baseline",
     "scan_env_matrix",

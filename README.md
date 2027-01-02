@@ -13,7 +13,7 @@
 | Pain Point | Manual Debugging | With `gpuvet` |
 |---|---|---|
 | `WinError 126` / `libcudart.so` crash | Trial-and-error `pip reinstall` | Static PE/`ldd` binary walker pinpoints missing or shadowed DLLs without importing `torch` |
-| Blackwell `sm_120` / CUDA ABI skew | Cryptic runtime kernel failures | Offline rules (`GPUVET001`–`GPUVET023`) catch `torch`, `xformers`, `flash-attn`, `triton`, and ORT/TRT mismatches |
+| Blackwell `sm_120` / CUDA ABI skew | Cryptic runtime kernel failures | Offline rules (`GPUVET001`–`GPUVET025`) catch `torch`, `xformers`, `flash-attn`, `triton`, and ORT/TRT mismatches |
 | OOM during QLoRA or long-context LLM | Guessing batch size & context | `gpuvet finetune-plan`, `kv-cache`, and `batch-plan` compute exact VRAM headroom offline |
 | Flaky GPU CI tests & VRAM leaks | Silent CPU fallback or OOM in CI | `pytest` plugin (`gpu-budget.toml`) + SARIF 2.1.0, JUnit XML, and Prometheus `/metrics` |
 
@@ -120,7 +120,7 @@ def test_model_step():
 ```yaml
 repos:
   - repo: https://github.com/rubivssingh281-lab/gpuvet
-    rev: v1.4.0
+    rev: v1.5.0
     hooks:
       - id: gpuvet-env-check
 ```
@@ -166,6 +166,24 @@ uv run gpuvet finetune-plan --params-b 7 --method qlora --optimizer adamw8bit --
 uv run gpuvet explain GPUVET022
 uv run gpuvet explain GPUVET023
 ```
+
+
+### v1.5.0 Commands (GGUF Layer Offload, JSON Schemas, JAX/CuPy & Fish Completions)
+
+```powershell
+# Calculate exact llama.cpp -ngl GPU offload layers for a 14B Q4_K_M model on 8 GB VRAM
+uv run gpuvet gguf-offload --params-b 14 --layers 40 --quant Q4_K_M --vram-gb 8 --context 4096
+
+# Emit Draft 2020-12 JSON Schemas for VS Code / JetBrains IDE validation
+uv run gpuvet schema config -o .gpuvet/gpuvet-config.schema.json
+uv run gpuvet schema lockfile -o .gpuvet/gpuvet-lockfile.schema.json
+
+# Inspect JAX & CuPy CUDA ABI rules offline
+uv run gpuvet explain GPUVET024
+uv run gpuvet explain GPUVET025
+```
+
+See [docs/SHOWCASE.md](docs/SHOWCASE.md) for more copy-paste recipes, and use GitHub's **Cite this repository** button (`CITATION.cff`) for academic or benchmark citations.
 
 ## Contributing & Good First Issues
 

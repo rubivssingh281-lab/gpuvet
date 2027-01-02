@@ -4,14 +4,14 @@
 
 ## Upcoming Milestones
 
-### v1.5 — Multi-Framework & Edge Acceleration
-- [ ] **Intel XPU / Arc (`ipex`) backend probe** (`src/gpuvet/backends/xpu.py`) using `xpu-smi` / `sycl-ls`.
-- [ ] **JAX & CuPy wheel ABI compatibility rules** (`GPUVET024`–`GPUVET025`) in `doctor/ml_compat.py`.
-- [ ] **GGUF / llama.cpp quantization layer-offload calculator** (estimate how many transformer layers fit on GPU vs CPU RAM).
+### v1.5 — Multi-Framework & Edge Acceleration (Shipped)
+- [x] **Intel XPU / Arc (`ipex`) backend probe** (`src/gpuvet/backends/xpu.py`) using `xpu-smi` / `sycl-ls`.
+- [x] **JAX & CuPy wheel ABI compatibility rules** (`GPUVET024`–`GPUVET025`) in `doctor/ml_compat.py`.
+- [x] **GGUF / llama.cpp quantization layer-offload calculator** (estimate how many transformer layers fit on GPU vs CPU RAM).
 
 ### v1.6 — Deep Telemetry & Visualization
 - [ ] **Interactive UI tabs** for `finetune-plan`, `kv-cache`, and live `/metrics` sparklines in `gpuvet ui`.
-- [ ] **JSON Schema export** for `gpuvet.lock.json` and `.gpuvet.toml` so VS Code / JetBrains provide inline autocomplete.
+- [x] **JSON Schema export** for `gpuvet.lock.json` and `.gpuvet.toml` so VS Code / JetBrains provide inline autocomplete.
 
 ### v2.0 — Ecosystem Integrations
 - [ ] **GitHub Action (`gpuvet-action`)** wrapper for zero-config self-hosted GPU runner health gates.

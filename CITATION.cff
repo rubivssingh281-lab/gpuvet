@@ -1,0 +1,24 @@
+cff-version: 1.2.0
+title: "gpuvet: Zero-Dependency Local GPU Environment Doctor, VRAM Planner, and Runtime Guard"
+message: "If you use gpuvet in your ML workflow, benchmarks, or research, please cite it as below."
+type: software
+authors:
+  - family-names: Singh
+    given-names: Saksham
+    email: rubivssingh281@gmail.com
+repository-code: "https://github.com/rubivssingh281-lab/gpuvet"
+url: "https://github.com/rubivssingh281-lab/gpuvet"
+license: MIT
+version: "1.5.0"
+date-released: "2027-01-02"
+keywords:
+  - gpu
+  - cuda
+  - pytorch
+  - rocm
+  - xpu
+  - vram
+  - llm
+  - qlora
+  - gguf
+  - diagnostics
