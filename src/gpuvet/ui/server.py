@@ -31,6 +31,7 @@ from gpuvet.doctor.wheels import detect_external_env_site_packages, scan_install
 from gpuvet.env_sanitizer import build_sanitized_env, render_launcher_script
 from gpuvet.finetune_planner import plan_finetune_memory
 from gpuvet.fingerprint import collect_fingerprint, render_html, render_json, render_markdown
+from gpuvet.gguf_offload import plan_gguf_offload
 from gpuvet.health_score import compute_health_score
 from gpuvet.lockfile import verify_lockfile, write_lockfile
 from gpuvet.metrics_export import render_prometheus_metrics
@@ -367,6 +368,26 @@ class _GPUVetRequestHandler(BaseHTTPRequestHandler):
                 self._send_json({"error": str(exc)}, status=HTTPStatus.BAD_REQUEST)
                 return
             self._send_json(ft_plan.to_dict())
+            return
+
+        if path == "/api/gguf-offload":
+            try:
+                gg_params_b = float(qs.get("params_b", ["8.0"])[0])
+                gg_layers = int(qs.get("layers", ["32"])[0])
+                gg_quant = qs.get("quant", ["Q4_K_M"])[0]
+                gg_vram = float(qs.get("vram_gb", ["8.0"])[0])
+                gg_ctx = int(qs.get("context", ["8192"])[0])
+                gg_plan = plan_gguf_offload(
+                    params_b=gg_params_b,
+                    total_layers=gg_layers,
+                    quant=gg_quant,
+                    vram_gb=gg_vram,
+                    context_length=gg_ctx,
+                )
+            except ValueError as exc:
+                self._send_json({"error": str(exc)}, status=HTTPStatus.BAD_REQUEST)
+                return
+            self._send_json(gg_plan.to_dict())
             return
 
         if path == "/metrics":

@@ -1,4 +1,4 @@
-"""Unit tests for bash, zsh, and PowerShell completion generators."""
+"""Unit tests for bash, zsh, PowerShell, and fish completion generators."""
 
 from __future__ import annotations
 
@@ -21,12 +21,16 @@ class TestCompletions(unittest.TestCase):
         self.assertIn("Register-ArgumentCompleter", ps)
         self.assertIn("'explain'", ps)
 
+        fish = generate_completion("fish")
+        self.assertIn("complete -c gpuvet -f", fish)
+        self.assertIn("gguf-offload", fish)
+
     def test_custom_subcommands_and_invalid_shell(self) -> None:
         custom = generate_completion("bash", subcommands=("doctor", "score"))
         self.assertIn('compgen -W "doctor score"', custom)
         self.assertGreater(len(DEFAULT_SUBCOMMANDS), 20)
         with self.assertRaises(ValueError):
-            generate_completion("fish")
+            generate_completion("tcsh")
 
 
 if __name__ == "__main__":

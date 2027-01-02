@@ -37,13 +37,15 @@ DEFAULT_SUBCOMMANDS: tuple[str, ...] = (
     "kv-cache",
     "metrics",
     "finetune-plan",
+    "gguf-offload",
+    "schema",
     "completion",
     "ui",
 )
 
 
 def generate_completion(shell: str, *, subcommands: tuple[str, ...] | None = None) -> str:
-    """Return a shell completion script for ``bash``, ``zsh``, or ``powershell``."""
+    """Return a shell completion script for ``bash``, ``zsh``, ``powershell``, or ``fish``."""
     cmds = subcommands or DEFAULT_SUBCOMMANDS
     target = shell.strip().lower()
     joined = " ".join(cmds)
@@ -85,4 +87,10 @@ def generate_completion(shell: str, *, subcommands: tuple[str, ...] | None = Non
             "}\n"
         )
 
-    raise ValueError(f"Unsupported shell: {shell!r}. Expected bash, zsh, or powershell.")
+    if target == "fish":
+        lines = ["complete -c gpuvet -f"]
+        for cmd in cmds:
+            lines.append(f"complete -c gpuvet -n '__fish_use_subcommand' -a '{cmd}'")
+        return "\n".join(lines) + "\n"
+
+    raise ValueError(f"Unsupported shell: {shell!r}. Expected bash, zsh, powershell, or fish.")

@@ -47,6 +47,7 @@ from gpuvet.env_scanner import scan_env_matrix
 from gpuvet.exporters import write_junit_xml, write_sarif
 from gpuvet.finetune_planner import plan_finetune_memory
 from gpuvet.fingerprint import collect_fingerprint, render_html, render_json, render_markdown
+from gpuvet.gguf_offload import plan_gguf_offload
 from gpuvet.health_score import compute_health_score
 from gpuvet.kv_cache import estimate_kv_cache
 from gpuvet.lockfile import DEFAULT_LOCKFILE_PATH, verify_lockfile, write_lockfile
@@ -65,6 +66,7 @@ from gpuvet.process_guard import (
     terminate_gpu_process,
 )
 from gpuvet.report_export import export_findings
+from gpuvet.schemas import render_schema_json
 from gpuvet.snapshot import (
     DEFAULT_SNAPSHOT_DIR,
     diff_fingerprints,
@@ -1032,6 +1034,41 @@ def _cmd_finetune_plan(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_gguf_offload(args: argparse.Namespace) -> int:
+    plan = plan_gguf_offload(
+        params_b=args.params_b,
+        total_layers=args.layers,
+        quant=args.quant,
+        vram_gb=args.vram_gb,
+        context_length=args.context,
+        reserve_vram_gb=args.reserve_gb,
+    )
+    if args.json:
+        print(json.dumps(plan.to_dict(), indent=2))
+    else:
+        mode = "FULL GPU OFFLOAD" if plan.full_offload else "PARTIAL OFFLOAD"
+        print(
+            f"GGUF Offload ({plan.params_b}B {plan.quant}, {mode}): "
+            f"{plan.gpu_layers}/{plan.total_layers} layers on GPU "
+            f"(~{plan.estimated_vram_used_gb:.2f} GB VRAM, "
+            f"~{plan.estimated_ram_offload_gb:.2f} GB RAM)"
+        )
+        print(f"  Command: {plan.llama_cli_hint}")
+    return 0
+
+
+def _cmd_schema(args: argparse.Namespace) -> int:
+    text = render_schema_json(args.kind)
+    if args.output:
+        out = Path(args.output)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(text, encoding="utf-8")
+        print(f"Wrote {args.kind} JSON Schema to {out}")
+    else:
+        print(text, end="")
+    return 0
+
+
 def _cmd_ui(args: argparse.Namespace) -> int:
     return launch_ui(
         host=args.host,
@@ -1357,7 +1394,7 @@ def build_parser() -> argparse.ArgumentParser:
         "completion",
         help="Emit shell tab-completion script (bash, zsh, or powershell).",
     )
-    p_comp.add_argument("shell", choices=("bash", "zsh", "powershell"))
+    p_comp.add_argument("shell", choices=("bash", "zsh", "powershell", "fish"))
     p_comp.set_defaults(func=_cmd_completion)
 
     p_pow = sub.add_parser(
@@ -1455,6 +1492,27 @@ def build_parser() -> argparse.ArgumentParser:
     p_ft.add_argument("--vram-gb", type=float, default=None, help="Target GPU VRAM in GB.")
     p_ft.add_argument("--json", action="store_true")
     p_ft.set_defaults(func=_cmd_finetune_plan)
+
+    p_gguf = sub.add_parser(
+        "gguf-offload",
+        help="Calculate llama.cpp / Ollama GPU offload layers (-ngl) for a GGUF model.",
+    )
+    p_gguf.add_argument("--params-b", type=float, required=True, help="Model size in billions.")
+    p_gguf.add_argument("--layers", type=int, required=True, help="Total transformer layers.")
+    p_gguf.add_argument("--quant", default="Q4_K_M", help="GGUF quant (e.g., Q4_K_M, Q6_K, Q8_0).")
+    p_gguf.add_argument("--vram-gb", type=float, default=8.0, help="GPU VRAM in GB (default: 8).")
+    p_gguf.add_argument("--context", type=int, default=8192, help="Context length (default: 8192).")
+    p_gguf.add_argument("--reserve-gb", type=float, default=0.75, help="OS/display VRAM reserve.")
+    p_gguf.add_argument("--json", action="store_true")
+    p_gguf.set_defaults(func=_cmd_gguf_offload)
+
+    p_schema = sub.add_parser(
+        "schema",
+        help="Print or write JSON Schema (Draft 2020-12) for .gpuvet.toml or gpuvet.lock.json.",
+    )
+    p_schema.add_argument("kind", choices=("config", "lockfile"))
+    p_schema.add_argument("--output", "-o", default=None)
+    p_schema.set_defaults(func=_cmd_schema)
 
     p_ui = sub.add_parser(
         "ui",
